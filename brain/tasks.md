@@ -3,7 +3,7 @@
 Estados: `pending` · `in_progress` · `blocked` · `done` · `descartada`
 Responsable: **usuario** (requiere su cuenta o datos privados) · **agente** (vía `/hiruzen`).
 
-**Siguiente: ninguna.** P1 espera que el usuario conecte Vercel. Fase 2 (Firebase) por definir con el usuario.
+**Siguiente: ninguna.** Fase 2 (Firebase) por definir con el usuario.
 
 ## Fase 1 — MVP local (localStorage)
 
@@ -13,10 +13,10 @@ Criterio de aceptación:
 - `src/data/seed-items.json` queda `[]`; las pruebas de storage se ajustan (sin datos → `[]`, `parseItems(seed)` válido) y pasan.
 - `git status` no muestra `private/`.
 
-### P1 · Repo en GitHub + Vercel — `in_progress`
+### P1 · Repo en GitHub + Vercel — `done`
 - Usuario: creó el repo público https://github.com/jefferdaniel-dev/lista-de-mercado.
 - Agente: commit inicial y push a `main` (con aprobación del usuario).
-- Usuario: en vercel.com (Hobby) → Add New Project → importar el repo → Deploy.
+- Usuario: en vercel.com (Hobby) → Add New Project → importar el repo → Deploy. Hecho el 2026-12-08: https://lista-de-mercado-cyan.vercel.app
 
 ### T1 · Base Next.js + tema Tokyo Night + Vitest — `done`
 Criterio de aceptación:

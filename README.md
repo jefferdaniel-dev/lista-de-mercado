@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  🌐 Demo en Vercel (pronto) · <a href="#️-cómo-funciona">⚙️ Cómo funciona</a> · <a href="#️-cómo-se-llevará-a-cabo">🗺️ Hoja de ruta</a> · <a href="#-empezar">🚀 Empezar</a>
+  <a href="https://lista-de-mercado-cyan.vercel.app">🌐 Abrir la app</a> · <a href="#️-cómo-funciona">⚙️ Cómo funciona</a> · <a href="#️-cómo-se-llevará-a-cabo">🗺️ Hoja de ruta</a> · <a href="#-empezar">🚀 Empezar</a>
 </p>
 
 ## ✨ Qué hace

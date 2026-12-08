@@ -64,3 +64,7 @@
 - Causa: el detalle y el editor de comida devuelven el foco a document.activeElement capturado al abrir; un toque en Safari (o un clic simulado) no enfoca el botón, así que el foco caía al título o se perdía.
 - PICCOLO: los botones que abren el detalle (ItemCards, ItemTable nombre y Editar) y las comidas (MenuPlanner, cuadrícula y vista de día) se enfocan a sí mismos antes de abrir. 4 pruebas nuevas (fallaban antes).
 - Validación: ROCK LEE PASS (64 pruebas en 2 archivos, lint, build); KAKASHI PASS. Orquestador en navegador a 375 px: clic simulado en Bananos → Guardar → foco en Bananos, sin :focus-visible tras el toque.
+
+## 2026-12-08 · P1 — despliegue en Vercel (done)
+- El usuario inició sesión en Vercel (Hobby), conectó GitHub y verificó su identidad; el orquestador importó el repo con la configuración por defecto (Next.js, sin variables de entorno) y pulsó Deploy. Build de 51b04f9 en 36 s.
+- Producción: https://lista-de-mercado-cyan.vercel.app. Verificado en el navegador: / arranca vacía y /menu carga con la navegación. README con el enlace a la app.
