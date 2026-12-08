@@ -54,3 +54,8 @@
 - Textos del menú genéricos ("Adultos", "Bebé · opcional", sin composición del hogar) a pedido del usuario; D13 ajustada.
 - QA antes de subir: ROCK LEE PASS (npm test 139/139, lint, tsc, build con /menu); FURY PASS sobre todo el diff desde d167d54; orquestador en navegador a 375 px: navegación Mercado ↔ Menú, Semana 2, día, editor con Escape y foco de regreso, sin desborde.
 - Otra sesión había hecho por error el commit de T3 (45adedc) en la rama feat/t3-interfaz y abierto el PR #1. Se agregó T4 encima y main avanzó por fast-forward hasta ese punto (sin reescribir historia). La versión anterior de D13 con la composición del hogar queda en la historia de 45adedc.
+
+## 2026-12-08 · README
+- Diseño: 3 versiones en el canvas; el usuario eligió la A (Tokyo Night) con el título de la C ("Del menú al carrito, sin perder la cuenta.") y pidió un GIF en vez de capturas.
+- README.md con banner y diagrama SVG (docs/banner.svg, docs/flujo.svg), GIF de la app en móvil (docs/demo.gif, 1,2 MB) y 2 capturas de escritorio plegadas (docs/screenshots/). Todo con datos de ejemplo, grabado con Edge sin interfaz contra el build de producción.
+- Pendiente anotado: al guardar el detalle en modo compra, el foco va al título en vez de volver al producto.
