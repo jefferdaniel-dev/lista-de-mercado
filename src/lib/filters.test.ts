@@ -3,10 +3,10 @@ import { DEFAULT_FILTERS, filterItems } from "./filters";
 import type { Item } from "./types";
 
 const items: Item[] = [
-  { id: "brocoli", name: "Brócoli", emoji: "🥦", bought: false, quantity: "1", frequency: "Semanal", category: "Verduras" },
-  { id: "manzanas", name: "Manzanas", emoji: "🍎", bought: true, quantity: "6", frequency: "Semanal", category: "Frutas" },
-  { id: "pollo", name: "Pollo", emoji: "🍗", bought: false, quantity: "2 Kg", frequency: "Quincenal", category: "Carnes" },
-  { id: "pera", name: "Pera", emoji: "🍐", bought: false, quantity: "4", frequency: "Quincenal", category: "Frutas" },
+  { id: "brocoli", name: "Brócoli", emoji: "🥦", bought: false, amount: 1, unit: "und", note: "", price: null, priceMode: "unit", discount: null, frequency: "Semanal", category: "Verduras" },
+  { id: "manzanas", name: "Manzanas", emoji: "🍎", bought: true, amount: 6, unit: "und", note: "", price: null, priceMode: "unit", discount: null, frequency: "Semanal", category: "Frutas" },
+  { id: "pollo", name: "Pollo", emoji: "🍗", bought: false, amount: 2, unit: "kg", note: "", price: null, priceMode: "unit", discount: null, frequency: "Quincenal", category: "Carnes" },
+  { id: "pera", name: "Pera", emoji: "🍐", bought: false, amount: 4, unit: "und", note: "", price: null, priceMode: "unit", discount: null, frequency: "Quincenal", category: "Frutas" },
 ];
 
 describe("filterItems", () => {

@@ -9,15 +9,27 @@ export const CATEGORIES = [
 
 export const FREQUENCIES = ["Semanal", "Quincenal", "Ocasional"] as const;
 
+export const UNITS = ["und", "kg", "g", "lb", "L", "ml", "paquete"] as const;
+
 export type Category = (typeof CATEGORIES)[number];
 export type Frequency = (typeof FREQUENCIES)[number];
+export type Unit = (typeof UNITS)[number];
+
+export type PriceMode = "unit" | "total";
+
+export type Discount = { type: "pct" | "amount"; value: number };
 
 export type Item = {
   id: string;
   name: string;
   emoji: string;
   bought: boolean;
-  quantity: string;
+  amount: number;
+  unit: Unit;
+  note: string;
+  price: number | null;
+  priceMode: PriceMode;
+  discount: Discount | null;
   frequency: Frequency;
   category: Category;
 };
@@ -29,4 +41,4 @@ export type Filters = {
   frequency: Frequency | "";
 };
 
-export type View = "table" | "cards";
+export type View = "table" | "cards" | "shop";

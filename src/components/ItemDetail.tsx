@@ -1,0 +1,477 @@
+"use client";
+
+import { useEffect, useId, useRef, useState, type FormEvent, type RefObject, type KeyboardEvent } from "react";
+import { formatCOP, itemTotal } from "@/lib/pricing";
+import { toItem } from "@/lib/storage";
+import {
+  CATEGORIES,
+  FREQUENCIES,
+  UNITS,
+  type Category,
+  type Frequency,
+  type Item,
+  type PriceMode,
+  type Unit,
+} from "@/lib/types";
+import { CheckCircle, formatAmount } from "./itemParts";
+
+type Props = {
+  item: Item | null;
+  newId: string;
+  fallbackFocus: RefObject<HTMLElement | null>;
+  onSave: (item: Item) => void;
+  onDelete: (id: string) => void;
+  onClose: () => void;
+};
+
+type Form = {
+  name: string;
+  emoji: string;
+  bought: boolean;
+  amount: string;
+  unit: Unit;
+  note: string;
+  priceMode: PriceMode;
+  price: string;
+  discountType: "pct" | "amount";
+  discount: string;
+  frequency: Frequency;
+  category: Category;
+};
+
+const PESOS = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 0, useGrouping: false });
+
+function toForm(item: Item | null): Form {
+  return {
+    name: item?.name ?? "",
+    emoji: item?.emoji ?? "🛒",
+    bought: item?.bought ?? false,
+    amount: formatAmount(item?.amount ?? 1).replace(/\./g, ""),
+    unit: item?.unit ?? "und",
+    note: item?.note ?? "",
+    priceMode: item?.priceMode ?? "unit",
+    price: item?.price == null ? "" : PESOS.format(item.price),
+    discountType: item?.discount?.type ?? "pct",
+    discount: item?.discount ? formatAmount(item.discount.value).replace(/\./g, "") : "",
+    frequency: item?.frequency ?? "Semanal",
+    category: item?.category ?? "Abarrotes",
+  };
+}
+
+// "3,5" o "3.5" → 3.5; vacío o texto → NaN.
+function parseDecimal(text: string): number {
+  const clean = text.trim().replace(",", ".");
+  return /^\d+(\.\d+)?$/.test(clean) ? Number(clean) : Number.NaN;
+}
+
+// Pesos enteros: "16000" o "16.000"; vacío → null; otra cosa → NaN.
+function parsePesos(text: string): number | null {
+  const clean = text.trim().replace(/\s/g, "");
+  if (clean === "") return null;
+  return /^(\d+|\d{1,3}(\.\d{3})+)$/.test(clean) ? Number(clean.replace(/\./g, "")) : Number.NaN;
+}
+
+function toCandidate(form: Form, id: string): Item {
+  const discountValue =
+    form.discount.trim() === ""
+      ? 0
+      : form.discountType === "pct"
+        ? parseDecimal(form.discount)
+        : (parsePesos(form.discount) ?? 0);
+  return {
+    id,
+    name: form.name.trim(),
+    emoji: form.emoji.trim() || "🛒",
+    bought: form.bought,
+    amount: parseDecimal(form.amount),
+    unit: form.unit,
+    note: form.note.trim(),
+    price: parsePesos(form.price),
+    priceMode: form.priceMode,
+    discount: discountValue === 0 ? null : { type: form.discountType, value: discountValue },
+    frequency: form.frequency,
+    category: form.category,
+  };
+}
+
+// Mismos límites que toItem: se prueba cada parte con toItem para dar un mensaje útil.
+function validationError(candidate: Item): string | null {
+  if (!candidate.name) return "Escribe el nombre del producto.";
+  if (toItem(candidate)) return null;
+  const noPrice = { ...candidate, price: null, discount: null };
+  if (!toItem(noPrice)) {
+    return toItem({ ...noPrice, amount: 1 })
+      ? "La cantidad debe ser un número mayor que 0 (hasta 100.000)."
+      : "El nombre y la nota admiten hasta 200 caracteres; el emoji, hasta 16.";
+  }
+  if (!toItem({ ...candidate, discount: null })) {
+    return "El precio debe ser un número entero en pesos (hasta $ 100.000.000).";
+  }
+  return "El descuento debe estar entre 0 y 100 % o ser un valor en pesos.";
+}
+
+const FIELD =
+  "rounded-lg border border-terminal-black bg-bg px-3 text-fg placeholder:text-comment";
+const LABEL = "flex flex-col gap-1.5 text-xs text-fg-dark";
+
+function Segment({
+  pressed,
+  onClick,
+  label,
+  children,
+}: {
+  pressed: boolean;
+  onClick: () => void;
+  label?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      aria-label={label}
+      onClick={onClick}
+      className={`h-10 rounded-md px-3 text-sm font-semibold ${
+        pressed ? "bg-blue text-bg-dark" : "text-fg-dark hover:text-fg"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+const FOCUSABLE = "button, input, select, textarea, [href], [tabindex]:not([tabindex='-1'])";
+
+export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelete, onClose }: Props) {
+  const [form, setForm] = useState<Form>(() => toForm(item));
+  const [error, setError] = useState<string | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const firstField = useRef<HTMLInputElement>(null);
+  const nameField = useRef<HTMLInputElement>(null);
+  const [isNew] = useState(item === null);
+  const priceId = useId();
+
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    const fallback = fallbackFocus.current;
+    (isNew ? nameField : firstField).current?.focus();
+    // Si el elemento que abrió el detalle ya no existe (p. ej. se eliminó el producto) o no
+    // recibió foco al tocarlo (Safari), el foco vuelve al encabezado de la lista.
+    return () => {
+      const back = previous && previous !== document.body && previous.isConnected;
+      (back ? previous : fallback)?.focus();
+    };
+  }, [isNew, fallbackFocus]);
+
+  const set = <K extends keyof Form>(key: K, value: Form[K]) =>
+    setForm((f) => ({ ...f, [key]: value }));
+
+  const candidate = toCandidate(form, item?.id ?? newId);
+  const total = itemTotal(candidate);
+  const amount = candidate.amount;
+  const price = candidate.price;
+  const subtotal =
+    price === null ? null : candidate.priceMode === "unit" ? price * amount : price;
+  const discount =
+    subtotal === null || !candidate.discount || !Number.isFinite(subtotal)
+      ? null
+      : Math.min(
+          subtotal,
+          candidate.discount.type === "pct"
+            ? Math.round((subtotal * candidate.discount.value) / 100)
+            : candidate.discount.value,
+        );
+  const money = (n: number | null) =>
+    n === null || !Number.isFinite(n) ? "—" : formatCOP(Math.round(n));
+  const isUnit = form.priceMode === "unit";
+  const title = item ? `Detalle de ${item.name}` : "Agregar producto";
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const message = validationError(candidate);
+    const valid = message ? null : toItem(candidate);
+    if (!valid) {
+      setError(message ?? "Revisa los datos.");
+      return;
+    }
+    onSave(valid);
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      onClose();
+      return;
+    }
+    if (event.key !== "Tab" || !panel.current) return;
+    const nodes = Array.from(panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+      (n) => !n.hasAttribute("disabled"),
+    );
+    if (nodes.length === 0) return;
+    const first = nodes[0];
+    const last = nodes[nodes.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  return (
+    <>
+      <div aria-hidden="true" className="fixed inset-0 z-40 bg-bg-dark/70" onClick={onClose} />
+      <div
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        onKeyDown={onKeyDown}
+        className="fixed inset-0 z-50 flex flex-col bg-bg-dark text-fg sm:left-auto sm:w-[440px] sm:border-l sm:border-bg-highlight sm:shadow-2xl"
+      >
+        <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
+          <div className="flex items-center gap-3 border-b border-bg-highlight px-4 py-3.5">
+            <button
+              type="button"
+              aria-label="Cerrar"
+              onClick={onClose}
+              className="flex size-11 flex-none items-center justify-center rounded-lg border border-terminal-black text-fg hover:bg-bg-highlight"
+            >
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M15 18l-6-6 6-6" />
+              </svg>
+            </button>
+            <span aria-hidden="true" className="text-3xl leading-none">
+              {candidate.emoji}
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col">
+              <h2 className="truncate text-lg font-bold">{form.name.trim() || "Nuevo producto"}</h2>
+              <span className="text-xs text-fg-dark">
+                {form.category} · {form.frequency}
+              </span>
+            </div>
+            <CheckCircle
+              checked={form.bought}
+              label="Comprado"
+              onToggle={() => set("bought", !form.bought)}
+            />
+          </div>
+
+          <div className="flex flex-1 flex-col gap-3.5 overflow-y-auto p-4">
+            <section
+              aria-label="Precio"
+              className="flex flex-col gap-3 rounded-2xl border border-bg-highlight bg-bg p-3.5"
+            >
+              <div className="grid grid-cols-2 gap-2">
+                <label className={LABEL}>
+                  Cantidad o peso
+                  <input
+                    ref={firstField}
+                    type="text"
+                    inputMode="decimal"
+                    value={form.amount}
+                    onChange={(e) => set("amount", e.target.value)}
+                    className={`${FIELD} h-13 bg-bg-dark text-xl font-semibold`}
+                  />
+                </label>
+                <label className={LABEL}>
+                  Unidad
+                  <select
+                    value={form.unit}
+                    onChange={(e) => set("unit", e.target.value as Unit)}
+                    className={`${FIELD} h-13 bg-bg-dark text-lg`}
+                  >
+                    {UNITS.map((u) => (
+                      <option key={u} value={u}>
+                        {u}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <div
+                role="group"
+                aria-label="Cómo se cobra"
+                className="grid grid-cols-2 gap-1 rounded-lg border border-terminal-black p-1"
+              >
+                <Segment pressed={isUnit} onClick={() => set("priceMode", "unit")}>
+                  Por {form.unit}
+                </Segment>
+                <Segment pressed={!isUnit} onClick={() => set("priceMode", "total")}>
+                  Precio total
+                </Segment>
+              </div>
+
+              <div className={LABEL}>
+                <label htmlFor={priceId}>{isUnit ? `Precio por ${form.unit}` : "Precio total"}</label>
+                <span className="flex h-14 items-center gap-1.5 rounded-lg border border-blue bg-bg-dark px-3 focus-within:outline-2 focus-within:outline-blue">
+                  <span aria-hidden="true" className="text-xl text-fg-dark">
+                    $
+                  </span>
+                  <input
+                    id={priceId}
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="0"
+                    value={form.price}
+                    onChange={(e) => set("price", e.target.value)}
+                    className="h-12 min-w-0 flex-1 bg-transparent text-2xl font-bold text-fg placeholder:text-comment focus-visible:outline-none"
+                  />
+                  <span className="whitespace-nowrap text-sm text-fg-dark">
+                    {isUnit ? `/ ${form.unit}` : "total"}
+                  </span>
+                </span>
+              </div>
+
+              <div className="flex items-end gap-2">
+                <label className={`${LABEL} min-w-0 flex-1`}>
+                  Descuento
+                  <input
+                    type="text"
+                    inputMode={form.discountType === "pct" ? "decimal" : "numeric"}
+                    placeholder="0"
+                    value={form.discount}
+                    onChange={(e) => set("discount", e.target.value)}
+                    className={`${FIELD} h-12 w-full min-w-0 bg-bg-dark text-lg`}
+                  />
+                </label>
+                <div
+                  role="group"
+                  aria-label="Tipo de descuento"
+                  className="flex shrink-0 gap-1 rounded-lg border border-terminal-black p-1"
+                >
+                  <Segment
+                    pressed={form.discountType === "pct"}
+                    onClick={() => set("discountType", "pct")}
+                    label="En porcentaje"
+                  >
+                    %
+                  </Segment>
+                  <Segment
+                    pressed={form.discountType === "amount"}
+                    onClick={() => set("discountType", "amount")}
+                    label="En pesos"
+                  >
+                    $
+                  </Segment>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1.5 border-t border-bg-highlight pt-3 text-sm text-fg-dark">
+                <div className="flex justify-between gap-2">
+                  <span>
+                    {isUnit
+                      ? `${Number.isFinite(amount) ? formatAmount(amount) : "—"} ${form.unit} × ${money(price)}`
+                      : "Precio total"}
+                  </span>
+                  <span className="tabular-nums">{money(subtotal)}</span>
+                </div>
+                {discount !== null && (
+                  <div className="flex justify-between gap-2 text-yellow">
+                    <span>
+                      {candidate.discount?.type === "pct"
+                        ? `Descuento ${formatAmount(candidate.discount.value)} %`
+                        : "Descuento"}
+                    </span>
+                    <span className="tabular-nums">−{money(discount)}</span>
+                  </div>
+                )}
+                <div className="flex items-baseline justify-between gap-2 text-fg">
+                  <span className="font-semibold">Total</span>
+                  <span data-testid="live-total" className="text-2xl font-bold tabular-nums text-green">
+                    {total === null ? (price === null ? "Sin precio" : "—") : formatCOP(total)}
+                  </span>
+                </div>
+              </div>
+            </section>
+
+            <div className="grid grid-cols-[1fr_5rem] gap-2">
+              <label className={LABEL}>
+                Nombre
+                <input
+                  ref={nameField}
+                  type="text"
+                  value={form.name}
+                  maxLength={200}
+                  onChange={(e) => set("name", e.target.value)}
+                  className={`${FIELD} h-11 text-base`}
+                />
+              </label>
+              <label className={LABEL}>
+                Emoji
+                <input
+                  type="text"
+                  value={form.emoji}
+                  maxLength={16}
+                  onChange={(e) => set("emoji", e.target.value)}
+                  className={`${FIELD} h-11 text-center text-xl`}
+                />
+              </label>
+            </div>
+            <label className={LABEL}>
+              Nota (opcional)
+              <input
+                type="text"
+                value={form.note}
+                maxLength={200}
+                onChange={(e) => set("note", e.target.value)}
+                className={`${FIELD} h-11 text-base`}
+              />
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <label className={LABEL}>
+                Frecuencia
+                <select
+                  value={form.frequency}
+                  onChange={(e) => set("frequency", e.target.value as Frequency)}
+                  className={`${FIELD} h-11 text-base`}
+                >
+                  {FREQUENCIES.map((f) => (
+                    <option key={f}>{f}</option>
+                  ))}
+                </select>
+              </label>
+              <label className={LABEL}>
+                Categoría
+                <select
+                  value={form.category}
+                  onChange={(e) => set("category", e.target.value as Category)}
+                  className={`${FIELD} h-11 text-base`}
+                >
+                  {CATEGORIES.map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            {item && (
+              <button
+                type="button"
+                onClick={() => onDelete(item.id)}
+                className="h-11 rounded-lg border border-red font-semibold text-red hover:bg-red/10"
+              >
+                Eliminar producto
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-2 border-t border-bg-highlight px-4 pb-4 pt-3">
+            {error && (
+              <p role="alert" className="text-sm text-red">
+                {error}
+              </p>
+            )}
+            <button
+              type="submit"
+              className="h-13 rounded-xl bg-blue text-base font-bold text-bg-dark hover:bg-cyan"
+            >
+              Guardar
+            </button>
+          </div>
+        </form>
+      </div>
+    </>
+  );
+}

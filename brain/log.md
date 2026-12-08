@@ -26,3 +26,20 @@
 - T2.1 (done): lista personal movida a `private/mi-lista.json` (ignorada); `seed-items.json` = `[]`; pruebas ajustadas. npm test 32/32, lint y build OK (PICCOLO; verificado `git check-ignore`).
 - FURY revisión previa a publicar: PASS. Corregido `brain/decisions.md`, que un reemplazo de texto del orquestador había duplicado; quitados ejemplos de la lista personal y la URL del canvas.
 - Repo público creado por el usuario: jefferdaniel-dev/lista-de-mercado; `origin` configurado (D12).
+
+## 2026-12-08 · P1 y T3a — repo publicado y modelo v2 (done)
+- P1: commit inicial d167d54 y push a main (31 archivos). Vercel: pendiente del usuario (importar el repo en su cuenta Hobby).
+- T3a (PICCOLO, opus): src/lib/{types,quantity,pricing,storage}.ts + pruebas. Modelo v2 (amount/unit/note/price/priceMode/discount), migración v1→v2 con backup, parseQuantity, itemTotal/spendSummary/formatCOP. npm test 65/65.
+- Verificación local del orquestador: las 62 cantidades de la lista personal migran (62/62) con un test temporal ya borrado; no tocó el repo.
+- ROCK LEE: FAIL solo en build por ese test temporal borrado a mitad del build (culpa ENTORNO, del orquestador); build re-corrido por el orquestador: OK. FURY: PASS con 3 observaciones bajas (2 pasan a T3b, la 3 ya está cubierta por el aviso de canSave).
+
+## 2026-12-08 · T3b — interfaz (en validación)
+- PICCOLO (opus): src/components/{ShoppingList,ItemTable,ItemCards,ItemDetail,itemParts}.tsx + ShoppingList.test.tsx; page.tsx usa ShoppingList; View con "shop"; itemsToJson/backupItems en storage.
+- Intento 1: ROCK LEE PASS (93), FURY PASS, KAKASHI FAIL (áreas táctiles < 40 px). Orquestador en navegador: desborde horizontal de toda la página por un sr-only absoluto fuera del contenedor de la tabla (789 vs 625 px).
+- Reintento 1: áreas táctiles, relative en la tabla, pruebas, foco e id único (99 pruebas). KAKASHI FAIL (pruebas multi-intención). Orquestador a 375 px: desborde de la fila de descuento en el detalle, filtros que ocupan toda la primera pantalla, comprados sin tachar en la tabla.
+- Reintento 2 en curso (último). Sin JUEZ: causas dadas con archivo y línea por KAKASHI y por medición en el navegador.
+
+## 2026-12-08 · T3b — interfaz (done, reintento 2)
+- Reintento 2: pruebas de una intención (ShoppingList.test.tsx), foco al eliminar desde la tabla, filtros compactos en móvil, fila de descuento sin desborde, comprados tachados en la tabla.
+- Validación: KAKASHI PASS; ROCK LEE PASS en el reintento 1. Orquestador: npm test 119/119, lint, tsc y build OK; en el navegador a 375×812: sin scroll horizontal, primera tarjeta en y=609 (antes 799), botones del detalle dentro de 375 px; resumen verificado a mano (Gastado 17.100, Por comprar 92.200).
+- Pendiente del usuario: conectar Vercel; cargar su lista con "Cargar JSON" desde private/mi-lista.json.

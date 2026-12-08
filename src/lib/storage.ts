@@ -1,12 +1,16 @@
 import seed from "@/data/seed-items.json";
 import { DEFAULT_FILTERS } from "./filters";
+import { MAX_AMOUNT, parseQuantity } from "./quantity";
 import {
   CATEGORIES,
   FREQUENCIES,
+  UNITS,
   type Category,
+  type Discount,
   type Filters,
   type Frequency,
   type Item,
+  type Unit,
   type View,
 } from "./types";
 
@@ -26,21 +30,27 @@ const MAX_TEXT = 200;
 const MAX_EMOJI = 16;
 const MAX_SEARCH = 100;
 const MAX_BACKUPS = 5;
+const MAX_PRICE = 100_000_000;
 
 export const MAX_IMPORT_BYTES = 1_000_000;
 
-function toItem(value: unknown): Item | null {
+const ITEMS_VERSION = 2;
+
+type ItemBase = Pick<Item, "id" | "name" | "emoji" | "bought" | "frequency" | "category">;
+
+const isText = (value: unknown, max: number): value is string =>
+  typeof value === "string" && value.length <= max;
+
+const inRange = (value: unknown, min: number, max: number): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
+
+function toBase(value: Record<string, unknown>): ItemBase | null {
   if (
-    isRecord(value) &&
-    typeof value.id === "string" &&
+    isText(value.id, MAX_TEXT) &&
     value.id !== "" &&
-    typeof value.name === "string" &&
-    value.name.length <= MAX_TEXT &&
-    typeof value.emoji === "string" &&
-    value.emoji.length <= MAX_EMOJI &&
+    isText(value.name, MAX_TEXT) &&
+    isText(value.emoji, MAX_EMOJI) &&
     typeof value.bought === "boolean" &&
-    typeof value.quantity === "string" &&
-    value.quantity.length <= MAX_TEXT &&
     FREQUENCIES.includes(value.frequency as Frequency) &&
     CATEGORIES.includes(value.category as Category)
   ) {
@@ -49,7 +59,6 @@ function toItem(value: unknown): Item | null {
       name: value.name,
       emoji: value.emoji,
       bought: value.bought,
-      quantity: value.quantity,
       frequency: value.frequency as Frequency,
       category: value.category as Category,
     };
@@ -57,12 +66,80 @@ function toItem(value: unknown): Item | null {
   return null;
 }
 
-export function parseItems(data: unknown): Item[] | null {
+// undefined = inválido; null = sin descuento.
+function toDiscount(value: unknown): Discount | null | undefined {
+  if (value === null) return null;
+  if (!isRecord(value)) return undefined;
+  if (value.type === "pct" && inRange(value.value, 0, 100)) return { type: "pct", value: value.value };
+  if (value.type === "amount" && inRange(value.value, 0, MAX_PRICE)) {
+    return { type: "amount", value: value.value };
+  }
+  return undefined;
+}
+
+export function toItem(value: unknown): Item | null {
+  if (!isRecord(value)) return null;
+  const base = toBase(value);
+  const discount = toDiscount(value.discount);
+  if (
+    base &&
+    inRange(value.amount, 0, MAX_AMOUNT) &&
+    value.amount > 0 &&
+    UNITS.includes(value.unit as Unit) &&
+    isText(value.note, MAX_TEXT) &&
+    (value.price === null || (Number.isInteger(value.price) && inRange(value.price, 0, MAX_PRICE))) &&
+    (value.priceMode === "unit" || value.priceMode === "total") &&
+    discount !== undefined
+  ) {
+    return {
+      id: base.id,
+      name: base.name,
+      emoji: base.emoji,
+      bought: base.bought,
+      amount: value.amount,
+      unit: value.unit as Unit,
+      note: value.note,
+      price: value.price as number | null,
+      priceMode: value.priceMode,
+      discount,
+      frequency: base.frequency,
+      category: base.category,
+    };
+  }
+  return null;
+}
+
+function fromV1(value: unknown): Item | null {
+  if (!isRecord(value) || !isText(value.quantity, MAX_TEXT)) return null;
+  const base = toBase(value);
+  if (!base) return null;
+  const { amount, unit, note } = parseQuantity(value.quantity);
+  return {
+    id: base.id,
+    name: base.name,
+    emoji: base.emoji,
+    bought: base.bought,
+    amount,
+    unit,
+    note,
+    price: null,
+    priceMode: "unit",
+    discount: null,
+    frequency: base.frequency,
+    category: base.category,
+  };
+}
+
+// Un objeto con `amount` es v2: si no es válido se rechaza, nunca se lee como v1.
+const anyVersion = (value: unknown): Item | null =>
+  isRecord(value) && Object.hasOwn(value, "amount") ? toItem(value) : fromV1(value);
+
+function parseList(data: unknown, convert: (value: unknown) => Item | null): Item[] | null {
   if (!Array.isArray(data) || data.length > MAX_ITEMS) return null;
   const items: Item[] = [];
   const ids = new Set<string>();
   for (const entry of data) {
-    const item = toItem(entry);
+    const item = convert(entry);
     if (!item || ids.has(item.id)) return null;
     ids.add(item.id);
     items.push(item);
@@ -70,12 +147,20 @@ export function parseItems(data: unknown): Item[] | null {
   return items;
 }
 
+// Estricto (para Cargar JSON): v2 o v1 (migrado), como arreglo o { version, items }.
+export function parseItems(data: unknown): Item[] | null {
+  if (Array.isArray(data)) return parseList(data, anyVersion);
+  if (isRecord(data) && data.version === ITEMS_VERSION) return parseList(data.items, toItem);
+  if (isRecord(data) && data.version === 1) return parseList(data.items, fromV1);
+  return null;
+}
+
 function rescueItems(data: unknown): Item[] {
   if (!Array.isArray(data)) return [];
   const items: Item[] = [];
   const ids = new Set<string>();
   for (const entry of data) {
-    const item = toItem(entry);
+    const item = anyVersion(entry);
     if (item && !ids.has(item.id) && items.length < MAX_ITEMS) {
       ids.add(item.id);
       items.push(item);
@@ -104,7 +189,7 @@ function parseFilters(data: unknown): Filters | null {
 }
 
 function parseView(data: unknown): View | null {
-  return data === "table" || data === "cards" ? data : null;
+  return data === "table" || data === "cards" || data === "shop" ? data : null;
 }
 
 function read<T>(key: string, parse: (data: unknown) => T | null): T | null {
@@ -117,27 +202,32 @@ function read<T>(key: string, parse: (data: unknown) => T | null): T | null {
   }
 }
 
-function write(key: string, value: unknown): void {
-  if (typeof window === "undefined") return;
+function write(key: string, value: unknown): boolean {
+  if (typeof window === "undefined") return false;
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
-    // Cuota llena o almacenamiento bloqueado: la app sigue sin persistir.
+    return false;
   }
 }
-
-const ITEMS_VERSION = 1;
 
 function seedItems(): Item[] {
   return parseItems(seed) ?? [];
 }
 
+function isIsoDate(text: string): boolean {
+  const time = Date.parse(text);
+  return !Number.isNaN(time) && new Date(time).toISOString() === text;
+}
+
 // Guarda el texto crudo en su propia clave; devuelve false si no se pudo.
+// Las claves cuyo sufijo no es una fecha ISO no son nuestras: no se ordenan ni se borran.
 function backupRaw(raw: string): boolean {
   try {
     const storage = window.localStorage;
     const keys = Object.keys(storage)
-      .filter((k) => k.startsWith(KEYS.itemsBackup))
+      .filter((k) => k.startsWith(KEYS.itemsBackup) && isIsoDate(k.slice(KEYS.itemsBackup.length)))
       .sort();
     const latest = keys.length ? storage.getItem(keys[keys.length - 1]) : null;
     if (latest === raw) return true;
@@ -158,8 +248,9 @@ function backupRaw(raw: string): boolean {
 }
 
 // Con datos guardados nunca se devuelve el seed: se rescatan los items válidos
-// y el texto original se respalda. canSave=false si había datos inválidos y no
-// se pudo respaldar: la UI no debe sobrescribir el original.
+// y el texto original se respalda. Un v1 se migra y también se respalda, así la
+// primera escritura en v2 no borra el original. canSave=false si había que
+// respaldar y no se pudo: la UI no debe sobrescribir lo guardado.
 export function loadItems(): { items: Item[]; canSave: boolean } {
   if (typeof window === "undefined") return { items: seedItems(), canSave: true };
   let raw: string | null;
@@ -174,7 +265,7 @@ export function loadItems(): { items: Item[]; canSave: boolean } {
   try {
     const data: unknown = JSON.parse(raw);
     if (isRecord(data) && data.version === ITEMS_VERSION) {
-      const items = parseItems(data.items);
+      const items = parseList(data.items, toItem);
       if (items) return { items, canSave: true };
     }
     candidates = isRecord(data) ? data.items : data;
@@ -184,12 +275,23 @@ export function loadItems(): { items: Item[]; canSave: boolean } {
   return { items: rescueItems(candidates), canSave: backupRaw(raw) };
 }
 
-export const saveItems = (items: Item[]): void => write(KEYS.items, { version: ITEMS_VERSION, items });
+export const saveItems = (items: Item[]): boolean =>
+  write(KEYS.items, { version: ITEMS_VERSION, items });
+
+export const itemsToJson = (items: Item[]): string =>
+  JSON.stringify({ version: ITEMS_VERSION, items });
+
+export const backupItems = (items: Item[]): boolean =>
+  typeof window !== "undefined" && backupRaw(itemsToJson(items));
 
 export const loadFilters = (): Filters =>
   read(KEYS.filters, parseFilters) ?? DEFAULT_FILTERS;
-export const saveFilters = (filters: Filters): void =>
+export const saveFilters = (filters: Filters): void => {
   write(KEYS.filters, filters);
+};
 
-export const loadView = (): View => read(KEYS.view, parseView) ?? "table";
-export const saveView = (view: View): void => write(KEYS.view, view);
+export const loadView = (fallback: View = "table"): View =>
+  read(KEYS.view, parseView) ?? fallback;
+export const saveView = (view: View): void => {
+  write(KEYS.view, view);
+};

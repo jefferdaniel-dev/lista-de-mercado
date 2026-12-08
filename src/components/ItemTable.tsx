@@ -1,0 +1,107 @@
+import type { Item } from "@/lib/types";
+import { Price, Tag, quantityLabel, unitPriceLabel } from "./itemParts";
+
+type Props = {
+  items: Item[];
+  onToggle: (id: string) => void;
+  onOpen: (id: string) => void;
+  onDelete: (id: string) => void;
+};
+
+const CELL = "border-b border-bg-highlight px-4 py-2.5";
+const HEAD = "border-b border-bg-highlight px-4 py-3 font-semibold";
+
+export default function ItemTable({ items, onToggle, onOpen, onDelete }: Props) {
+  return (
+    <div className="relative overflow-x-auto rounded-xl border border-bg-highlight bg-bg-dark">
+      <table className="w-full min-w-[860px] border-collapse text-sm">
+        <thead>
+          <tr className="text-left text-xs uppercase tracking-wide text-fg-dark">
+            <th scope="col" className={HEAD}>Producto</th>
+            <th scope="col" className={HEAD}>Comprado</th>
+            <th scope="col" className={HEAD}>Cantidad</th>
+            <th scope="col" className={`${HEAD} text-right`}>Precio</th>
+            <th scope="col" className={HEAD}>Frecuencia</th>
+            <th scope="col" className={HEAD}>Categoría</th>
+            <th scope="col" className={HEAD}>
+              <span className="sr-only">Acciones</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((item) => (
+            <tr key={item.id} className={`hover:bg-bg-highlight/40 ${item.bought ? "opacity-70" : ""}`}>
+              <td className={CELL}>
+                <span aria-hidden="true" className="mr-2">
+                  {item.emoji}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onOpen(item.id)}
+                  className={`inline-flex min-h-10 items-center text-left hover:text-cyan ${
+                    item.bought
+                      ? "text-fg-dark line-through"
+                      : "text-fg underline decoration-terminal-black underline-offset-4"
+                  }`}
+                >
+                  {item.name}
+                </button>
+              </td>
+              <td className={CELL}>
+                <label className="flex size-10 cursor-pointer items-center justify-center">
+                  <input
+                    type="checkbox"
+                    aria-label={`Comprado: ${item.name}`}
+                    checked={item.bought}
+                    onChange={() => onToggle(item.id)}
+                    className="size-5 cursor-pointer accent-green"
+                  />
+                </label>
+              </td>
+              <td className={`${CELL} text-fg-dark`}>{quantityLabel(item)}</td>
+              <td className={`${CELL} text-right`}>
+                <span className="flex flex-col items-end gap-0.5">
+                  <Price item={item} />
+                  <span className="whitespace-nowrap text-xs text-fg-dark">
+                    {unitPriceLabel(item)}
+                  </span>
+                </span>
+              </td>
+              <td className={CELL}>
+                <Tag label={item.frequency} />
+              </td>
+              <td className={CELL}>
+                <Tag label={item.category} />
+              </td>
+              <td className={`${CELL} whitespace-nowrap text-right`}>
+                <button
+                  type="button"
+                  aria-label={`Editar ${item.name}`}
+                  onClick={() => onOpen(item.id)}
+                  className="inline-flex size-10 items-center justify-center rounded-lg text-fg-dark hover:bg-bg-highlight"
+                >
+                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M12 20h9" />
+                    <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Eliminar ${item.name}`}
+                  onClick={() => onDelete(item.id)}
+                  className="inline-flex size-10 items-center justify-center rounded-lg text-red hover:bg-bg-highlight"
+                >
+                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M3 6h18" />
+                    <path d="M8 6V4h8v2" />
+                    <path d="M19 6l-1 14H6L5 6" />
+                  </svg>
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

@@ -3,7 +3,7 @@
 Estados: `pending` · `in_progress` · `blocked` · `done` · `descartada`
 Responsable: **usuario** (requiere su cuenta o datos privados) · **agente** (vía `/hiruzen`).
 
-**Siguiente: T3** (diseño aprobado por el usuario el 2026-12-08).
+**Siguiente: T4.** P1 espera que el usuario conecte Vercel.
 
 ## Fase 1 — MVP local (localStorage)
 
@@ -33,7 +33,8 @@ Criterio de aceptación:
 - Sin pérdida de datos (D4): formato versionado `{ version: 1, items }`; datos guardados nunca se reemplazan por el seed; items inválidos se descartan uno a uno conservando los válidos, y el texto original se respalda en `lista-mercado:items-backup:<ISO>` (últimos 5). `loadItems` devuelve `{ items, canSave }`. `parseItems` estricto (para Cargar JSON) exportado.
 - Pruebas unitarias de storage y filtros pasan, incluida la de recarga: guardar, volver a cargar y obtener los mismos items.
 
-### T3 · Interfaz: tabla, tarjetas, filtros y edición — `pending`
+### T3 · Interfaz: tabla, tarjetas, filtros y edición — `done`
+Se dividió en T3a (lógica: modelo v2, migración, cálculo) y T3b (interfaz); ambas `done`.
 Criterio de aceptación:
 - Modelo v2 (D10): `amount`, `unit`, `note`, `price`, `priceMode`, `discount` en `types.ts`; migración v1→v2 en `storage.ts` con pruebas (cantidades de ejemplo de D10 y textos que no se entienden); cálculo de total por item y resumen Gastado / Por comprar / Total lista en una función pura con pruebas.
 - Vista de detalle (D11) para editar precio, peso y descuento rápido; el resumen se actualiza al instante al marcar o cambiar un precio.
@@ -47,7 +48,17 @@ Criterio de aceptación:
 - Botón "Cargar JSON": elige un archivo, lo valida con la misma validación de `storage.ts` y, tras confirmar, reemplaza la lista. El archivo puede ser v1 o v2 (se migra igual que lo guardado). Si el archivo es inválido o pesa más de `MAX_IMPORT_BYTES` muestra un error y la lista no cambia; antes de reemplazar respalda la lista actual y, si el archivo trae 0 productos, lo advierte en la confirmación (D9).
 - Responsive: a 375 px la tabla se desplaza en horizontal y las tarjetas van en una columna; en escritorio, cuadrícula.
 - Ajustes en `storage.ts` (observaciones de FURY en T2): `saveItems` devuelve `boolean` y la UI avisa si no se pudo guardar; claves de backup con sufijo que no es fecha ISO se ignoran al ordenar/podar; `id` con tope de 200 caracteres.
+- Observaciones de FURY en T3a: `itemTotal` devuelve `null` si el subtotal o el descuento no son finitos; en un arreglo plano, un objeto con campos v2 (`amount`) nunca se interpreta como v1; el formulario valida con los mismos límites de `toItem`.
 - Pruebas con Testing Library de: ocultar comprado al marcarlo, restablecer filtros, cambio de vista, agregar producto, descargar JSON, cargar JSON válido e inválido. `npm run build` pasa.
+
+### T4 · Menú de dos semanas — `in_progress`
+Criterio de aceptación (D13):
+- Navegación "Mercado / Menú" en ambas páginas; `/menu` muestra Semana 1 · Mercado grande y Semana 2 · Mercado pequeño, sin fechas.
+- Cada semana: 7 días × 5 comidas; cada comida con plato de adultos y plato del bebé opcional; comida vacía se ve como "sin planear".
+- Tocar una comida permite escribir o borrar los dos platos; el cambio se ve al instante y persiste al recargar.
+- Datos del menú en `storage.ts` con versión propia (`lista-mercado:menu`), validación estricta, topes de tamaño y sin pérdida (mismas reglas de D4); la lista de productos no cambia.
+- Escritorio (desde md): cuadrícula opción A; móvil: opción C (día por día). Editor de comida como diálogo accesible, igual que el detalle de producto. Responsive a 375 px sin desborde horizontal de la página.
+- Pruebas con Testing Library: navegar entre páginas, editar una comida y verla tras recargar, cambiar de semana. `npm run build` pasa.
 
 ## Fase 2 — Firebase (pendiente de definir con el usuario)
 - Login (Firebase Auth) y lista por usuario en Firestore; reglas que impidan leer listas ajenas.

@@ -1,8 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import seed from "@/data/seed-items.json";
 import { DEFAULT_FILTERS } from "./filters";
 import {
   MAX_IMPORT_BYTES,
+  backupItems,
+  itemsToJson,
   loadFilters,
   loadItems,
   loadView,
@@ -10,6 +12,7 @@ import {
   saveFilters,
   saveItems,
   saveView,
+  toItem,
 } from "./storage";
 import type { Item } from "./types";
 
@@ -18,22 +21,53 @@ const valid: Item = {
   name: "Leche",
   emoji: "🥛",
   bought: false,
-  quantity: "2 L",
+  amount: 2,
+  unit: "L",
+  note: "",
+  price: null,
+  priceMode: "unit",
+  discount: null,
   frequency: "Semanal",
   category: "Nevera",
 };
 
+const v1 = {
+  id: "x",
+  name: "Leche",
+  emoji: "🥛",
+  bought: true,
+  quantity: "2 bolsas = 1.5 Kg",
+  frequency: "Semanal",
+  category: "Nevera",
+};
+
+const migrated: Item = {
+  id: "x",
+  name: "Leche",
+  emoji: "🥛",
+  bought: true,
+  amount: 1.5,
+  unit: "kg",
+  note: "2 bolsas",
+  price: null,
+  priceMode: "unit",
+  discount: null,
+  frequency: "Semanal",
+  category: "Nevera",
+};
+
+const KEY = "lista-mercado:items";
+const PREFIX = "lista-mercado:items-backup:";
+const backupKeys = () =>
+  Object.keys(localStorage)
+    .filter((k) => k.startsWith(PREFIX))
+    .sort();
+const backups = () => backupKeys().map((k) => localStorage.getItem(k));
+
 beforeEach(() => localStorage.clear());
+afterEach(() => vi.restoreAllMocks());
 
 describe("items", () => {
-  const KEY = "lista-mercado:items";
-  const PREFIX = "lista-mercado:items-backup:";
-  const backups = () =>
-    Object.keys(localStorage)
-      .filter((k) => k.startsWith(PREFIX))
-      .sort()
-      .map((k) => localStorage.getItem(k));
-
   it("sin datos guardados devuelve []", () => {
     expect(loadItems()).toEqual({ items: [], canSave: true });
   });
@@ -42,11 +76,20 @@ describe("items", () => {
     expect(parseItems(seed)).toEqual([]);
   });
 
-  it("guarda con versión y recarga devuelve los mismos items", () => {
-    saveItems([valid]);
-    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ version: 1, items: [valid] });
-    expect(loadItems()).toEqual({ items: [valid], canSave: true });
+  it("guarda con versión 2, devuelve true y recarga devuelve los mismos items", () => {
+    const withPrice: Item = { ...valid, price: 4500, discount: { type: "pct", value: 10 } };
+    expect(saveItems([withPrice])).toBe(true);
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ version: 2, items: [withPrice] });
+    expect(loadItems()).toEqual({ items: [withPrice], canSave: true });
     expect(backups()).toEqual([]);
+  });
+
+  it("saveItems devuelve false si no se pudo escribir", () => {
+    const spy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota");
+    });
+    expect(saveItems([valid])).toBe(false);
+    spy.mockRestore();
   });
 
   it("una lista vacía guardada no se reemplaza por el seed", () => {
@@ -62,7 +105,7 @@ describe("items", () => {
 
   it("un item inválido se descarta, se conservan los demás y se respalda", () => {
     const raw = JSON.stringify({
-      version: 1,
+      version: 2,
       items: [valid, { ...valid, id: "y", category: "Otra" }, { ...valid, id: "z" }],
     });
     localStorage.setItem(KEY, raw);
@@ -77,7 +120,7 @@ describe("items", () => {
   });
 
   it("version no reconocida rescata y respalda, nunca devuelve el seed", () => {
-    const raw = JSON.stringify({ version: 2, items: [valid] });
+    const raw = JSON.stringify({ version: 3, items: [valid] });
     localStorage.setItem(KEY, raw);
     expect(loadItems().items).toEqual([valid]);
     expect(backups()).toEqual([raw]);
@@ -106,6 +149,25 @@ describe("items", () => {
     expect(backups()).toEqual(["texto 3", "texto 4", "texto 5", "texto 6", "texto 7"]);
   });
 
+  it("claves de backup sin fecha ISO válida se ignoran al ordenar y podar", () => {
+    localStorage.setItem(PREFIX + "zzz", "basura");
+    localStorage.setItem(PREFIX + "9999-99-99T99:99:99.999Z", "otra");
+    for (let i = 1; i <= 6; i++) {
+      localStorage.setItem(KEY, `texto ${i}`);
+      expect(loadItems().canSave).toBe(true);
+    }
+    const isoKeys = backupKeys().filter((k) => /^\d{4}-\d{2}-\d{2}T/.test(k.slice(PREFIX.length)) && !k.includes("9999-99"));
+    expect(isoKeys.map((k) => localStorage.getItem(k))).toEqual([
+      "texto 2",
+      "texto 3",
+      "texto 4",
+      "texto 5",
+      "texto 6",
+    ]);
+    expect(localStorage.getItem(PREFIX + "zzz")).toBe("basura");
+    expect(localStorage.getItem(PREFIX + "9999-99-99T99:99:99.999Z")).toBe("otra");
+  });
+
   it("si el backup falla, canSave es false y no se escribe nada", () => {
     localStorage.setItem(KEY, "###");
     const spy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
@@ -117,24 +179,110 @@ describe("items", () => {
   });
 
   it("descarta ids duplicados y respalda", () => {
-    const raw = JSON.stringify({ version: 1, items: [valid, { ...valid, name: "Otra" }] });
+    const raw = JSON.stringify({ version: 2, items: [valid, { ...valid, name: "Otra" }] });
     localStorage.setItem(KEY, raw);
     expect(loadItems().items).toEqual([valid]);
     expect(backups()).toEqual([raw]);
   });
 });
 
+describe("migración v1 → v2", () => {
+  it("convierte cada item con parseQuantity, sin precio, y respalda el v1 crudo", () => {
+    const raw = JSON.stringify({
+      version: 1,
+      items: [v1, { ...v1, id: "y", bought: false, quantity: "al gusto" }],
+    });
+    localStorage.setItem(KEY, raw);
+    expect(loadItems()).toEqual({
+      items: [
+        migrated,
+        { ...migrated, id: "y", bought: false, amount: 1, unit: "und", note: "al gusto" },
+      ],
+      canSave: true,
+    });
+    expect(backups()).toEqual([raw]);
+    expect(localStorage.getItem(KEY)).toBe(raw);
+  });
+
+  it("guardar tras migrar deja v2 y el original sigue en el backup", () => {
+    const raw = JSON.stringify({ version: 1, items: [v1] });
+    localStorage.setItem(KEY, raw);
+    const { items } = loadItems();
+    saveItems(items);
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ version: 2, items: [migrated] });
+    expect(backups()).toEqual([raw]);
+    expect(loadItems()).toEqual({ items: [migrated], canSave: true });
+  });
+
+  it("si no se puede respaldar el v1, migra pero canSave es false", () => {
+    const raw = JSON.stringify({ version: 1, items: [v1] });
+    localStorage.setItem(KEY, raw);
+    const spy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota");
+    });
+    expect(loadItems()).toEqual({ items: [migrated], canSave: false });
+    spy.mockRestore();
+    expect(localStorage.getItem(KEY)).toBe(raw);
+  });
+
+  it("v1 con un item inválido conserva y migra los válidos", () => {
+    const raw = JSON.stringify({ version: 1, items: [v1, { ...v1, id: "y", category: "Otra" }] });
+    localStorage.setItem(KEY, raw);
+    expect(loadItems().items).toEqual([migrated]);
+    expect(backups()).toEqual([raw]);
+  });
+});
+
 describe("parseItems estricto", () => {
+  it("acepta v2 como arreglo o como { version: 2, items }", () => {
+    expect(parseItems([valid])).toEqual([valid]);
+    expect(parseItems({ version: 2, items: [valid] })).toEqual([valid]);
+  });
+
+  it("acepta v1 como arreglo o como { version: 1, items } y lo migra", () => {
+    expect(parseItems([v1])).toEqual([migrated]);
+    expect(parseItems({ version: 1, items: [v1] })).toEqual([migrated]);
+  });
+
+  it("en un arreglo plano, un objeto con amount nunca se interpreta como v1", () => {
+    expect(parseItems([{ ...v1, amount: 0 }])).toBeNull();
+    expect(parseItems([{ ...v1, amount: "2" }])).toBeNull();
+  });
+
+  it("toItem valida un item suelto con los mismos límites", () => {
+    expect(toItem(valid)).toEqual(valid);
+    expect(toItem({ ...valid, amount: 0 })).toBeNull();
+    expect(toItem({ ...valid, price: 1.5 })).toBeNull();
+  });
+
+  it("no mezcla versiones en un objeto versionado", () => {
+    expect(parseItems({ version: 1, items: [valid] })).toBeNull();
+    expect(parseItems({ version: 2, items: [v1] })).toBeNull();
+    expect(parseItems({ version: 3, items: [valid] })).toBeNull();
+  });
+
   it("construye objetos nuevos solo con los campos del modelo", () => {
-    const [item] = parseItems([{ ...valid, extra: "x" }])!;
-    expect(Object.keys(item).sort()).toEqual(
-      ["bought", "category", "emoji", "frequency", "id", "name", "quantity"],
-    );
+    const [item] = parseItems([{ ...valid, extra: "x", discount: { type: "pct", value: 5, x: 1 } }])!;
+    expect(Object.keys(item).sort()).toEqual([
+      "amount",
+      "bought",
+      "category",
+      "discount",
+      "emoji",
+      "frequency",
+      "id",
+      "name",
+      "note",
+      "price",
+      "priceMode",
+      "unit",
+    ]);
+    expect(item.discount).toEqual({ type: "pct", value: 5 });
   });
 
   it("ignora __proto__ del JSON sin contaminar", () => {
     const data = JSON.parse(
-      '[{"id":"x","name":"a","emoji":"e","bought":false,"quantity":"1","frequency":"Semanal","category":"Frutas","__proto__":{"x":1}}]',
+      '[{"id":"x","name":"a","emoji":"e","bought":false,"amount":1,"unit":"und","note":"","price":null,"priceMode":"unit","discount":null,"frequency":"Semanal","category":"Frutas","__proto__":{"x":1}}]',
     );
     const [item] = parseItems(data)!;
     expect(Object.getPrototypeOf(item)).toBe(Object.prototype);
@@ -142,19 +290,69 @@ describe("parseItems estricto", () => {
     expect(({} as Record<string, unknown>).x).toBeUndefined();
   });
 
-  it("rechaza id vacío o duplicado", () => {
+  it("rechaza id vacío, duplicado o de más de 200 caracteres", () => {
     expect(parseItems([{ ...valid, id: "" }])).toBeNull();
     expect(parseItems([valid, { ...valid }])).toBeNull();
+    expect(parseItems([{ ...valid, id: "a".repeat(201) }])).toBeNull();
+    expect(parseItems([{ ...v1, id: "a".repeat(201) }])).toBeNull();
+    expect(parseItems([{ ...valid, id: "a".repeat(200) }])).not.toBeNull();
   });
 
   it("aplica topes de longitud y cantidad", () => {
     expect(parseItems([{ ...valid, name: "a".repeat(201) }])).toBeNull();
-    expect(parseItems([{ ...valid, quantity: "a".repeat(201) }])).toBeNull();
+    expect(parseItems([{ ...valid, note: "a".repeat(201) }])).toBeNull();
+    expect(parseItems([{ ...v1, quantity: "a".repeat(201) }])).toBeNull();
     expect(parseItems([{ ...valid, emoji: "a".repeat(17) }])).toBeNull();
-    expect(parseItems([{ ...valid, name: "a".repeat(200), emoji: "a".repeat(16) }])).not.toBeNull();
+    expect(
+      parseItems([{ ...valid, name: "a".repeat(200), emoji: "a".repeat(16), note: "a".repeat(200) }]),
+    ).not.toBeNull();
     const many = Array.from({ length: 2001 }, (_, i) => ({ ...valid, id: String(i) }));
     expect(parseItems(many)).toBeNull();
     expect(parseItems(many.slice(0, 2000))).toHaveLength(2000);
+  });
+
+  it("aplica topes de amount, unit, price, priceMode y discount", () => {
+    const bad: Partial<Record<keyof Item, unknown>>[] = [
+      { amount: 0 },
+      { amount: -1 },
+      { amount: 100001 },
+      { amount: Number.NaN },
+      { amount: "2" },
+      { unit: "kilo" },
+      { price: -1 },
+      { price: 100000001 },
+      { price: 10.5 },
+      { price: "100" },
+      { priceMode: "otro" },
+      { discount: { type: "pct", value: 101 } },
+      { discount: { type: "pct", value: -1 } },
+      { discount: { type: "amount", value: 100000001 } },
+      { discount: { type: "otro", value: 1 } },
+      { discount: { type: "pct" } },
+      { discount: "10%" },
+    ];
+    for (const patch of bad) {
+      expect(parseItems([{ ...valid, ...patch }]), JSON.stringify(patch)).toBeNull();
+    }
+    const good: Partial<Item>[] = [
+      { amount: 100000 },
+      { amount: 0.25 },
+      { price: 0 },
+      { price: 100000000 },
+      { priceMode: "total" },
+      { discount: { type: "pct", value: 100 } },
+      { discount: { type: "pct", value: 0 } },
+      { discount: { type: "amount", value: 100000000 } },
+    ];
+    for (const patch of good) {
+      expect(parseItems([{ ...valid, ...patch }]), JSON.stringify(patch)).toEqual([{ ...valid, ...patch }]);
+    }
+  });
+
+  it("devuelve null si no es arreglo o algún item es inválido", () => {
+    expect(parseItems({})).toBeNull();
+    expect(parseItems("x")).toBeNull();
+    expect(parseItems([valid, { ...valid, id: "y", frequency: "Nunca" }])).toBeNull();
   });
 
   it("exporta el tope de bytes de importación", () => {
@@ -182,9 +380,7 @@ describe("filtros", () => {
     );
     expect(loadFilters()).toEqual(DEFAULT_FILTERS);
   });
-});
 
-describe("filtros: forma", () => {
   it("construye un objeto nuevo con los 4 campos y rechaza búsquedas largas", () => {
     localStorage.setItem(
       "lista-mercado:filters",
@@ -205,6 +401,12 @@ describe("vista", () => {
     expect(loadView()).toBe("cards");
   });
 
+  it("acepta modo compra y un valor por defecto propio", () => {
+    expect(loadView("cards")).toBe("cards");
+    saveView("shop");
+    expect(loadView()).toBe("shop");
+  });
+
   it("valor inválido devuelve table", () => {
     localStorage.setItem("lista-mercado:view", JSON.stringify("grid"));
     expect(loadView()).toBe("table");
@@ -213,14 +415,22 @@ describe("vista", () => {
   });
 });
 
-describe("parseItems", () => {
-  it("devuelve los items si todos son válidos", () => {
-    expect(parseItems([valid])).toEqual([valid]);
+describe("exportar y respaldar", () => {
+  it("itemsToJson usa el mismo formato v2 que se guarda y parseItems lo lee", () => {
+    const json = itemsToJson([valid]);
+    expect(JSON.parse(json)).toEqual({ version: 2, items: [valid] });
+    expect(parseItems(JSON.parse(json))).toEqual([valid]);
   });
 
-  it("devuelve null si no es arreglo o algún item es inválido", () => {
-    expect(parseItems({})).toBeNull();
-    expect(parseItems("x")).toBeNull();
-    expect(parseItems([valid, { ...valid, frequency: "Nunca" }])).toBeNull();
+  it("backupItems guarda la lista actual en una clave de backup", () => {
+    expect(backupItems([valid])).toBe(true);
+    expect(backups()).toEqual([itemsToJson([valid])]);
+  });
+
+  it("backupItems devuelve false si no se pudo escribir", () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota");
+    });
+    expect(backupItems([valid])).toBe(false);
   });
 });
