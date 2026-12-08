@@ -27,6 +27,7 @@ import {
 import ItemCards from "./ItemCards";
 import ItemDetail from "./ItemDetail";
 import ItemTable from "./ItemTable";
+import SectionNav from "./SectionNav";
 
 const VIEWS: { value: View; label: string }[] = [
   { value: "table", label: "Tabla" },
@@ -208,6 +209,7 @@ export default function ShoppingList() {
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6 sm:py-8">
+      <SectionNav current="mercado" />
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h1 ref={heading} tabIndex={-1} className="text-2xl font-bold sm:text-3xl">

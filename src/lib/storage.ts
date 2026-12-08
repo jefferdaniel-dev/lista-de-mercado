@@ -1,5 +1,6 @@
 import seed from "@/data/seed-items.json";
 import { DEFAULT_FILTERS } from "./filters";
+import { DAYS, MEALS, WEEKS, emptyMenu, type Meal, type Menu } from "./menu";
 import { MAX_AMOUNT, parseQuantity } from "./quantity";
 import {
   CATEGORIES,
@@ -17,6 +18,8 @@ import {
 const KEYS = {
   items: "lista-mercado:items",
   itemsBackup: "lista-mercado:items-backup:",
+  menu: "lista-mercado:menu",
+  menuBackup: "lista-mercado:menu-backup:",
   filters: "lista-mercado:filters",
   view: "lista-mercado:view",
 } as const;
@@ -35,6 +38,7 @@ const MAX_PRICE = 100_000_000;
 export const MAX_IMPORT_BYTES = 1_000_000;
 
 const ITEMS_VERSION = 2;
+const MENU_VERSION = 1;
 
 type ItemBase = Pick<Item, "id" | "name" | "emoji" | "bought" | "frequency" | "category">;
 
@@ -223,20 +227,20 @@ function isIsoDate(text: string): boolean {
 
 // Guarda el texto crudo en su propia clave; devuelve false si no se pudo.
 // Las claves cuyo sufijo no es una fecha ISO no son nuestras: no se ordenan ni se borran.
-function backupRaw(raw: string): boolean {
+function backupRaw(raw: string, prefix: string): boolean {
   try {
     const storage = window.localStorage;
     const keys = Object.keys(storage)
-      .filter((k) => k.startsWith(KEYS.itemsBackup) && isIsoDate(k.slice(KEYS.itemsBackup.length)))
+      .filter((k) => k.startsWith(prefix) && isIsoDate(k.slice(prefix.length)))
       .sort();
     const latest = keys.length ? storage.getItem(keys[keys.length - 1]) : null;
     if (latest === raw) return true;
     // Estrictamente posterior al último backup para que el orden por clave sea el cronológico.
     const lastTime = keys.length
-      ? Date.parse(keys[keys.length - 1].slice(KEYS.itemsBackup.length))
+      ? Date.parse(keys[keys.length - 1].slice(prefix.length))
       : 0;
     const key =
-      KEYS.itemsBackup + new Date(Math.max(Date.now(), lastTime + 1)).toISOString();
+      prefix + new Date(Math.max(Date.now(), lastTime + 1)).toISOString();
     storage.setItem(key, raw);
     for (const old of [...keys, key].sort().slice(0, -MAX_BACKUPS)) {
       storage.removeItem(old);
@@ -272,7 +276,7 @@ export function loadItems(): { items: Item[]; canSave: boolean } {
   } catch {
     // JSON corrupto: no hay nada que rescatar.
   }
-  return { items: rescueItems(candidates), canSave: backupRaw(raw) };
+  return { items: rescueItems(candidates), canSave: backupRaw(raw, KEYS.itemsBackup) };
 }
 
 export const saveItems = (items: Item[]): boolean =>
@@ -282,7 +286,7 @@ export const itemsToJson = (items: Item[]): string =>
   JSON.stringify({ version: ITEMS_VERSION, items });
 
 export const backupItems = (items: Item[]): boolean =>
-  typeof window !== "undefined" && backupRaw(itemsToJson(items));
+  typeof window !== "undefined" && backupRaw(itemsToJson(items), KEYS.itemsBackup);
 
 export const loadFilters = (): Filters =>
   read(KEYS.filters, parseFilters) ?? DEFAULT_FILTERS;
@@ -295,3 +299,73 @@ export const loadView = (fallback: View = "table"): View =>
 export const saveView = (view: View): void => {
   write(KEYS.view, view);
 };
+
+function toMeal(value: unknown): Meal | null {
+  return isRecord(value) && isText(value.adult, MAX_TEXT) && isText(value.baby, MAX_TEXT)
+    ? { adult: value.adult, baby: value.baby }
+    : null;
+}
+
+function parseMenu(data: unknown): Menu | null {
+  if (!isRecord(data) || data.version !== MENU_VERSION || !Array.isArray(data.weeks)) return null;
+  const weeks = data.weeks as unknown[];
+  if (weeks.length !== WEEKS.length) return null;
+  const menu: Menu = [];
+  for (const week of weeks) {
+    if (!Array.isArray(week) || week.length !== DAYS.length) return null;
+    const days: Meal[][] = [];
+    for (const day of week as unknown[]) {
+      if (!Array.isArray(day) || day.length !== MEALS.length) return null;
+      const meals: Meal[] = [];
+      for (const entry of day as unknown[]) {
+        const meal = toMeal(entry);
+        if (!meal) return null;
+        meals.push(meal);
+      }
+      days.push(meals);
+    }
+    menu.push(days);
+  }
+  return menu;
+}
+
+function rescueMenu(data: unknown): Menu {
+  const menu = emptyMenu();
+  const weeks = isRecord(data) && Array.isArray(data.weeks) ? (data.weeks as unknown[]) : [];
+  menu.forEach((week, w) =>
+    week.forEach((day, d) =>
+      day.forEach((_, m) => {
+        const source = weeks[w];
+        const column = Array.isArray(source) ? (source as unknown[])[d] : null;
+        const meal = Array.isArray(column) ? toMeal((column as unknown[])[m]) : null;
+        if (meal) menu[w][d][m] = meal;
+      }),
+    ),
+  );
+  return menu;
+}
+
+// Mismas reglas que loadItems: con datos guardados nunca se pierde nada sin respaldo.
+export function loadMenu(): { menu: Menu; canSave: boolean } {
+  if (typeof window === "undefined") return { menu: emptyMenu(), canSave: true };
+  let raw: string | null;
+  try {
+    raw = window.localStorage.getItem(KEYS.menu);
+  } catch {
+    return { menu: emptyMenu(), canSave: false };
+  }
+  if (raw === null) return { menu: emptyMenu(), canSave: true };
+
+  let data: unknown = null;
+  try {
+    data = JSON.parse(raw);
+    const menu = parseMenu(data);
+    if (menu) return { menu, canSave: true };
+  } catch {
+    // JSON corrupto: no hay nada que rescatar.
+  }
+  return { menu: rescueMenu(data), canSave: backupRaw(raw, KEYS.menuBackup) };
+}
+
+export const saveMenu = (menu: Menu): boolean =>
+  write(KEYS.menu, { version: MENU_VERSION, weeks: menu });

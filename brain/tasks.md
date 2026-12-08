@@ -3,7 +3,7 @@
 Estados: `pending` · `in_progress` · `blocked` · `done` · `descartada`
 Responsable: **usuario** (requiere su cuenta o datos privados) · **agente** (vía `/hiruzen`).
 
-**Siguiente: T4.** P1 espera que el usuario conecte Vercel.
+**Siguiente: ninguna.** P1 espera que el usuario conecte Vercel. Fase 2 (Firebase) por definir con el usuario.
 
 ## Fase 1 — MVP local (localStorage)
 
@@ -51,7 +51,7 @@ Criterio de aceptación:
 - Observaciones de FURY en T3a: `itemTotal` devuelve `null` si el subtotal o el descuento no son finitos; en un arreglo plano, un objeto con campos v2 (`amount`) nunca se interpreta como v1; el formulario valida con los mismos límites de `toItem`.
 - Pruebas con Testing Library de: ocultar comprado al marcarlo, restablecer filtros, cambio de vista, agregar producto, descargar JSON, cargar JSON válido e inválido. `npm run build` pasa.
 
-### T4 · Menú de dos semanas — `in_progress`
+### T4 · Menú de dos semanas — `done`
 Criterio de aceptación (D13):
 - Navegación "Mercado / Menú" en ambas páginas; `/menu` muestra Semana 1 · Mercado grande y Semana 2 · Mercado pequeño, sin fechas.
 - Cada semana: 7 días × 5 comidas; cada comida con plato de adultos y plato del bebé opcional; comida vacía se ve como "sin planear".

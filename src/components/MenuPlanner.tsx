@@ -1,0 +1,227 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import {
+  DAYS,
+  MEALS,
+  MEALS_PER_WEEK,
+  MEAL_ICONS,
+  SHORT_DAYS,
+  WEEKS,
+  emptyMenu,
+  isPlanned,
+  plannedCount,
+  withMeal,
+  type Meal,
+  type Menu,
+} from "@/lib/menu";
+import { loadMenu, saveMenu } from "@/lib/storage";
+import MealEditor from "./MealEditor";
+import SectionNav from "./SectionNav";
+
+const SEGMENT = "rounded-lg px-3 text-sm font-semibold";
+
+function Dish({ meal, large }: { meal: Meal; large?: boolean }) {
+  if (!isPlanned(meal)) {
+    return <span className={`${large ? "text-[15px]" : "text-sm"} text-comment`}>+ Planear</span>;
+  }
+  return (
+    <>
+      {meal.adult && (
+        <span className={`${large ? "text-base" : "text-sm"} font-semibold text-fg`}>{meal.adult}</span>
+      )}
+      {meal.baby && <span className="text-[13px] text-teal">👶 {meal.baby}</span>}
+    </>
+  );
+}
+
+export default function MenuPlanner() {
+  const [loaded, setLoaded] = useState(false);
+  const [menu, setMenu] = useState<Menu>(emptyMenu);
+  const [canSave, setCanSave] = useState(true);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [week, setWeek] = useState(0);
+  const [day, setDay] = useState(0);
+  const [editing, setEditing] = useState<{ day: number; meal: number } | null>(null);
+
+  // localStorage solo existe en el navegador: se lee tras montar y nada se escribe antes.
+  useEffect(() => {
+    const stored = loadMenu();
+    /* eslint-disable react-hooks/set-state-in-effect -- sincroniza con localStorage tras montar */
+    setMenu(stored.menu);
+    setCanSave(stored.canSave);
+    setLoaded(true);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, []);
+
+  function saveMeal(value: Meal) {
+    if (!editing) return;
+    const next = withMeal(menu, week, editing.day, editing.meal, value);
+    setMenu(next);
+    if (canSave) setSaveFailed(!saveMenu(next));
+    setEditing(null);
+  }
+
+  const days = menu[week];
+  const warning = !canSave
+    ? "Hay datos guardados del menú que no se pudieron leer ni respaldar. No se guardarán cambios para no perderlos."
+    : saveFailed
+      ? "No se pudo guardar el menú en este navegador."
+      : null;
+  const open = (d: number, m: number) => setEditing({ day: d, meal: m });
+
+  return (
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6 sm:py-8">
+      <SectionNav current="menu" />
+      <header className="flex flex-col gap-1">
+        <h1 className="text-2xl font-bold sm:text-3xl">Menú de dos semanas</h1>
+        {loaded && (
+          <p className="text-sm text-fg-dark">
+            {plannedCount(days)} de {MEALS_PER_WEEK} comidas planeadas
+          </p>
+        )}
+      </header>
+
+      {warning && (
+        <p role="alert" className="rounded-xl border border-yellow/40 bg-yellow/10 px-4 py-3 text-sm text-yellow">
+          {warning}
+        </p>
+      )}
+
+      {loaded && (
+        <>
+          <div
+            role="group"
+            aria-label="Semana"
+            className="grid w-full grid-cols-2 gap-1 rounded-xl border border-terminal-black p-1 md:w-fit"
+          >
+            {WEEKS.map((w, i) => (
+              <button
+                key={w.label}
+                type="button"
+                aria-pressed={week === i}
+                onClick={() => setWeek(i)}
+                className={`${SEGMENT} min-h-11 py-1 md:px-5 ${
+                  week === i ? "bg-blue text-bg-dark" : "text-fg-dark hover:text-fg"
+                }`}
+              >
+                {w.label}
+              </button>
+            ))}
+          </div>
+          <p className="rounded-xl border border-bg-highlight bg-bg-dark px-4 py-3 text-sm text-fg-dark">
+            {WEEKS[week].buys}
+          </p>
+
+          <section aria-label="Cuadrícula de la semana" className="hidden overflow-x-auto md:block">
+            <table className="w-full min-w-[56rem] table-fixed border-separate border-spacing-1.5">
+              <thead>
+                <tr>
+                  <th scope="col" className="w-32 text-left text-xs font-semibold text-fg-dark">
+                    <span className="sr-only">Comida</span>
+                  </th>
+                  {DAYS.map((d) => (
+                    <th key={d} scope="col" className="pb-1 text-sm font-bold">
+                      {d}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {MEALS.map((mealName, m) => (
+                  <tr key={mealName}>
+                    <th scope="row" className="pr-2 text-left text-sm font-semibold text-fg-dark">
+                      <span aria-hidden="true">{MEAL_ICONS[m]} </span>
+                      {mealName}
+                    </th>
+                    {DAYS.map((dayName, d) => {
+                      const meal = days[d][m];
+                      return (
+                        <td key={dayName} className="align-top">
+                          <button
+                            type="button"
+                            onClick={() => open(d, m)}
+                            className={`flex min-h-20 w-full flex-col items-start gap-1 rounded-lg border p-2 text-left hover:border-comment hover:bg-bg-highlight ${
+                              isPlanned(meal)
+                                ? "border-terminal-black bg-bg-dark"
+                                : "border-dashed border-comment"
+                            }`}
+                          >
+                            <span className="sr-only">
+                              {mealName} · {dayName}:{" "}
+                            </span>
+                            <Dish meal={meal} />
+                          </button>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+
+          <section aria-label="Menú del día" className="flex flex-col gap-3 md:hidden">
+            <div role="group" aria-label="Día" className="grid grid-cols-7 gap-1">
+              {DAYS.map((dayName, d) => (
+                <button
+                  key={dayName}
+                  type="button"
+                  aria-pressed={day === d}
+                  aria-label={dayName}
+                  onClick={() => setDay(d)}
+                  className={`flex min-h-12 flex-col items-center justify-center rounded-lg border text-xs font-semibold ${
+                    day === d
+                      ? "border-blue bg-blue text-bg-dark"
+                      : "border-terminal-black text-fg-dark"
+                  }`}
+                >
+                  <span>{SHORT_DAYS[d]}</span>
+                  <span className="text-[10px]">{plannedCount([days[d]])}/5</span>
+                </button>
+              ))}
+            </div>
+            <h2 className="text-xl font-bold">
+              {DAYS[day]}{" "}
+              <span className="text-[13px] font-medium text-fg-dark">· {WEEKS[week].label}</span>
+            </h2>
+            {MEALS.map((mealName, m) => {
+              const meal = days[day][m];
+              return (
+                <button
+                  key={mealName}
+                  type="button"
+                  onClick={() => open(day, m)}
+                  className={`flex min-h-16 w-full items-center gap-3 rounded-xl border p-3 text-left ${
+                    isPlanned(meal) ? "border-terminal-black bg-bg-dark" : "border-dashed border-comment"
+                  }`}
+                >
+                  <span aria-hidden="true" className="text-2xl leading-none">
+                    {MEAL_ICONS[m]}
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="text-xs font-semibold text-fg-dark">{mealName}</span>
+                    <Dish meal={meal} large />
+                  </span>
+                </button>
+              );
+            })}
+          </section>
+        </>
+      )}
+
+      {editing && (
+        <MealEditor
+          key={`${week}-${editing.day}-${editing.meal}`}
+          meal={days[editing.day][editing.meal]}
+          mealName={MEALS[editing.meal]}
+          icon={MEAL_ICONS[editing.meal]}
+          dayName={DAYS[editing.day]}
+          weekLabel={WEEKS[week].label}
+          onSave={saveMeal}
+          onClose={() => setEditing(null)}
+        />
+      )}
+    </main>
+  );
+}

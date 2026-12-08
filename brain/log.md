@@ -43,3 +43,14 @@
 - Reintento 2: pruebas de una intención (ShoppingList.test.tsx), foco al eliminar desde la tabla, filtros compactos en móvil, fila de descuento sin desborde, comprados tachados en la tabla.
 - Validación: KAKASHI PASS; ROCK LEE PASS en el reintento 1. Orquestador: npm test 119/119, lint, tsc y build OK; en el navegador a 375×812: sin scroll horizontal, primera tarjeta en y=609 (antes 799), botones del detalle dentro de 375 px; resumen verificado a mano (Gastado 17.100, Por comprar 92.200).
 - Pendiente del usuario: conectar Vercel; cargar su lista con "Cargar JSON" desde private/mi-lista.json.
+
+## 2026-12-08 · T4 — menú de dos semanas (done, primer intento)
+- Diseño: 4 opciones en el canvas; el usuario eligió A (cuadrícula semanal) para escritorio y C (día por día) para móvil. Se quitaron del canvas las opciones descartadas (B y D). D13 registrada.
+- PICCOLO: src/lib/menu.ts, src/components/{SectionNav,MenuPlanner,MealEditor}.tsx, src/app/menu/page.tsx, pruebas storage.menu.test.ts (7) y MenuPlanner.test.tsx (13); storage.ts con loadMenu/saveMenu (clave lista-mercado:menu, respaldo menu-backup:<ISO>, backupRaw con prefijo); ShoppingList.tsx con SectionNav.
+- Validación: ROCK LEE PASS (109 pruebas en 5 archivos, lint, build con /menu); KAKASHI PASS; FURY PASS (48 pruebas de storage). Orquestador en navegador: 375 px sin desborde ni áreas táctiles < 40 px; editar Almuerzo, guardar y recargar conserva el plato; escritorio 1280 sin desborde. Plato de prueba borrado del localStorage del navegador.
+- Observaciones no bloqueantes: prueba "starts with nothing planned" con cuatro comprobaciones; aria-label del día no anuncia el conteo; versión futura del menú necesitará migración explícita.
+
+## 2026-12-08 · Publicación de T3 + T4
+- Textos del menú genéricos ("Adultos", "Bebé · opcional", sin composición del hogar) a pedido del usuario; D13 ajustada.
+- QA antes de subir: ROCK LEE PASS (npm test 139/139, lint, tsc, build con /menu); FURY PASS sobre todo el diff desde d167d54; orquestador en navegador a 375 px: navegación Mercado ↔ Menú, Semana 2, día, editor con Escape y foco de regreso, sin desborde.
+- Otra sesión había hecho por error el commit de T3 (45adedc) en la rama feat/t3-interfaz y abierto el PR #1. Se agregó T4 encima y main avanzó por fast-forward hasta ese punto (sin reescribir historia). La versión anterior de D13 con la composición del hogar queda en la historia de 45adedc.
