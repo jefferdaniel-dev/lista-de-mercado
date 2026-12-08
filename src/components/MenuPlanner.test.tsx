@@ -68,6 +68,21 @@ describe("MenuPlanner", () => {
     expect(screen.getByText("Se compran solo los productos Semanal (verduras y frescos).")).toBeInTheDocument();
   });
 
+  it("returns focus to the grid meal button after saving", async () => {
+    await mount();
+    const dialog = openCell("Almuerzo", "Lunes");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Guardar" }));
+    expect(document.activeElement).toBe(within(grid()).getByRole("button", { name: /^Almuerzo · Lunes/ }));
+  });
+
+  it("returns focus to the day view meal button after Escape", async () => {
+    await mount();
+    const button = within(dayView()).getByRole("button", { name: /^Almuerzo/ });
+    fireEvent.click(button);
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(document.activeElement).toBe(button);
+  });
+
   it("edits a meal and shows it right away", async () => {
     await mount();
     planLunch("Pollo y arroz", "Puré de ahuyama");

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import {
   DAYS,
   MEALS,
@@ -68,7 +68,11 @@ export default function MenuPlanner() {
     : saveFailed
       ? "No se pudo guardar el menú en este navegador."
       : null;
-  const open = (d: number, m: number) => setEditing({ day: d, meal: m });
+  // Enfocar el botón antes de abrir: Safari no lo enfoca al tocar y el diálogo no sabría adónde devolver el foco.
+  const open = (e: MouseEvent<HTMLButtonElement>, d: number, m: number) => {
+    e.currentTarget.focus();
+    setEditing({ day: d, meal: m });
+  };
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6 sm:py-8">
@@ -140,7 +144,7 @@ export default function MenuPlanner() {
                         <td key={dayName} className="align-top">
                           <button
                             type="button"
-                            onClick={() => open(d, m)}
+                            onClick={(e) => open(e, d, m)}
                             className={`flex min-h-20 w-full flex-col items-start gap-1 rounded-lg border p-2 text-left hover:border-comment hover:bg-bg-highlight ${
                               isPlanned(meal)
                                 ? "border-terminal-black bg-bg-dark"
@@ -191,7 +195,7 @@ export default function MenuPlanner() {
                 <button
                   key={mealName}
                   type="button"
-                  onClick={() => open(day, m)}
+                  onClick={(e) => open(e, day, m)}
                   className={`flex min-h-16 w-full items-center gap-3 rounded-xl border p-3 text-left ${
                     isPlanned(meal) ? "border-terminal-black bg-bg-dark" : "border-dashed border-comment"
                   }`}

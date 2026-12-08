@@ -155,8 +155,8 @@ export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelet
     const previous = document.activeElement as HTMLElement | null;
     const fallback = fallbackFocus.current;
     (isNew ? nameField : firstField).current?.focus();
-    // Si el elemento que abrió el detalle ya no existe (p. ej. se eliminó el producto) o no
-    // recibió foco al tocarlo (Safari), el foco vuelve al encabezado de la lista.
+    // Los botones que abren el detalle se enfocan a sí mismos (Safari no lo hace al tocar). Si el
+    // elemento ya no existe (p. ej. se eliminó el producto), el foco vuelve al encabezado de la lista.
     return () => {
       const back = previous && previous !== document.body && previous.isConnected;
       (back ? previous : fallback)?.focus();

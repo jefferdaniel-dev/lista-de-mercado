@@ -58,4 +58,9 @@
 ## 2026-12-08 · README
 - Diseño: 3 versiones en el canvas; el usuario eligió la A (Tokyo Night) con el título de la C ("Del menú al carrito, sin perder la cuenta.") y pidió un GIF en vez de capturas.
 - README.md con banner y diagrama SVG (docs/banner.svg, docs/flujo.svg), GIF de la app en móvil (docs/demo.gif, 1,2 MB) y 2 capturas de escritorio plegadas (docs/screenshots/). Todo con datos de ejemplo, grabado con Edge sin interfaz contra el build de producción.
-- Pendiente anotado: al guardar el detalle en modo compra, el foco va al título en vez de volver al producto.
+- Pendiente anotado: al guardar el detalle en modo compra, el foco va al título en vez de volver al producto (corregido abajo).
+
+## 2026-12-08 · Corrección de foco al cerrar diálogos (done)
+- Causa: el detalle y el editor de comida devuelven el foco a document.activeElement capturado al abrir; un toque en Safari (o un clic simulado) no enfoca el botón, así que el foco caía al título o se perdía.
+- PICCOLO: los botones que abren el detalle (ItemCards, ItemTable nombre y Editar) y las comidas (MenuPlanner, cuadrícula y vista de día) se enfocan a sí mismos antes de abrir. 4 pruebas nuevas (fallaban antes).
+- Validación: ROCK LEE PASS (64 pruebas en 2 archivos, lint, build); KAKASHI PASS. Orquestador en navegador a 375 px: clic simulado en Bananos → Guardar → foco en Bananos, sin :focus-visible tras el toque.

@@ -43,7 +43,10 @@ export default function ItemCards({ items, variant, onToggle, onOpen }: Props) {
               <div className="flex items-baseline justify-between gap-2">
                 <button
                   type="button"
-                  onClick={() => onOpen(item.id)}
+                  onClick={(e) => {
+                    e.currentTarget.focus();
+                    onOpen(item.id);
+                  }}
                   className={`min-w-0 truncate text-left text-base font-semibold after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-blue ${
                     item.bought ? "text-fg-dark line-through" : "text-fg"
                   }`}

@@ -352,6 +352,26 @@ describe("detalle", () => {
     expect(saved()[0].price).toBe(3000);
   });
 
+  it("al guardar, el foco vuelve al producto aunque el clic no lo enfocara", async () => {
+    store([papa]);
+    await mount();
+    setView("Tarjetas");
+    const opener = screen.getByRole("button", { name: "Papa" });
+    fireEvent.click(opener);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Guardar" }));
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("con Escape, el foco vuelve al producto en la tabla aunque el clic no lo enfocara", async () => {
+    store([papa]);
+    await mount();
+    setView("Tabla");
+    const opener = screen.getByRole("button", { name: "Editar Papa" });
+    fireEvent.click(opener);
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(document.activeElement).toBe(opener);
+  });
+
   it("al eliminar desde el detalle el foco vuelve al encabezado", async () => {
     store([papa, leche]);
     await mount();

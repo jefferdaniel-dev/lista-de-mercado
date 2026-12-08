@@ -37,7 +37,10 @@ export default function ItemTable({ items, onToggle, onOpen, onDelete }: Props) 
                 </span>
                 <button
                   type="button"
-                  onClick={() => onOpen(item.id)}
+                  onClick={(e) => {
+                    e.currentTarget.focus();
+                    onOpen(item.id);
+                  }}
                   className={`inline-flex min-h-10 items-center text-left hover:text-cyan ${
                     item.bought
                       ? "text-fg-dark line-through"
@@ -77,7 +80,10 @@ export default function ItemTable({ items, onToggle, onOpen, onDelete }: Props) 
                 <button
                   type="button"
                   aria-label={`Editar ${item.name}`}
-                  onClick={() => onOpen(item.id)}
+                  onClick={(e) => {
+                    e.currentTarget.focus();
+                    onOpen(item.id);
+                  }}
                   className="inline-flex size-10 items-center justify-center rounded-lg text-fg-dark hover:bg-bg-highlight"
                 >
                   <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
