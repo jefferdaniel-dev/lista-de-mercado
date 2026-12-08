@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_FILTERS, filterItems } from "./filters";
+import type { Item } from "./types";
+
+const items: Item[] = [
+  { id: "brocoli", name: "Brócoli", emoji: "🥦", bought: false, quantity: "1", frequency: "Semanal", category: "Verduras" },
+  { id: "manzanas", name: "Manzanas", emoji: "🍎", bought: true, quantity: "6", frequency: "Semanal", category: "Frutas" },
+  { id: "pollo", name: "Pollo", emoji: "🍗", bought: false, quantity: "2 Kg", frequency: "Quincenal", category: "Carnes" },
+  { id: "pera", name: "Pera", emoji: "🍐", bought: false, quantity: "4", frequency: "Quincenal", category: "Frutas" },
+];
+
+describe("filterItems", () => {
+  it("con los filtros por defecto devuelve todo", () => {
+    expect(filterItems(items, DEFAULT_FILTERS)).toEqual(items);
+  });
+
+  it("busca sin distinguir mayúsculas ni tildes", () => {
+    const result = filterItems(items, { ...DEFAULT_FILTERS, search: "brocoli" });
+    expect(result.map((i) => i.name)).toEqual(["Brócoli"]);
+    expect(filterItems(items, { ...DEFAULT_FILTERS, search: "MANZ" })).toHaveLength(1);
+  });
+
+  it("oculta comprados", () => {
+    const result = filterItems(items, { ...DEFAULT_FILTERS, hideBought: true });
+    expect(result.map((i) => i.id)).toEqual(["brocoli", "pollo", "pera"]);
+  });
+
+  it("filtra por categoría y por frecuencia", () => {
+    expect(filterItems(items, { ...DEFAULT_FILTERS, category: "Frutas" })).toHaveLength(2);
+    expect(filterItems(items, { ...DEFAULT_FILTERS, frequency: "Quincenal" })).toHaveLength(2);
+  });
+
+  it("combina todos los filtros", () => {
+    const result = filterItems(items, {
+      search: "pe",
+      hideBought: true,
+      category: "Frutas",
+      frequency: "Quincenal",
+    });
+    expect(result.map((i) => i.id)).toEqual(["pera"]);
+  });
+});

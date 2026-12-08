@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+:root {
+  --tn-bg: #1a1b26;
+  --tn-bg-dark: #16161e;
+  --tn-bg-highlight: #292e42;
+  --tn-terminal-black: #414868;
+  --tn-fg: #c0caf5;
+  --tn-fg-dark: #a9b1d6;
+  --tn-comment: #565f89;
+  --tn-blue: #7aa2f7;
+  --tn-cyan: #7dcfff;
+  --tn-blue1: #2ac3de;
+  --tn-magenta: #bb9af7;
+  --tn-purple: #9d7cd8;
+  --tn-orange: #ff9e64;
+  --tn-yellow: #e0af68;
+  --tn-green: #9ece6a;
+  --tn-teal: #73daca;
+  --tn-red: #f7768e;
+}
+
+@theme inline {
+  --color-bg: var(--tn-bg);
+  --color-bg-dark: var(--tn-bg-dark);
+  --color-bg-highlight: var(--tn-bg-highlight);
+  --color-terminal-black: var(--tn-terminal-black);
+  --color-fg: var(--tn-fg);
+  --color-fg-dark: var(--tn-fg-dark);
+  --color-comment: var(--tn-comment);
+  --color-blue: var(--tn-blue);
+  --color-cyan: var(--tn-cyan);
+  --color-blue1: var(--tn-blue1);
+  --color-magenta: var(--tn-magenta);
+  --color-purple: var(--tn-purple);
+  --color-orange: var(--tn-orange);
+  --color-yellow: var(--tn-yellow);
+  --color-green: var(--tn-green);
+  --color-teal: var(--tn-teal);
+  --color-red: var(--tn-red);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--tn-bg);
+  color: var(--tn-fg);
+}
