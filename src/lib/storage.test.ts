@@ -14,7 +14,7 @@ import {
   saveView,
   toItem,
 } from "./storage";
-import type { Item } from "./types";
+import type { Filters, Item } from "./types";
 
 const valid: Item = {
   id: "x",
@@ -366,7 +366,7 @@ describe("filtros", () => {
   });
 
   it("guarda y recupera", () => {
-    const f = { search: "pol", hideBought: true, category: "Carnes", frequency: "" } as const;
+    const f: Filters = { search: "pol", hideBought: true, category: "Carnes", frequency: ["Semanal", "Ocasional"] };
     saveFilters(f);
     expect(loadFilters()).toEqual(f);
   });
@@ -376,9 +376,23 @@ describe("filtros", () => {
     expect(loadFilters()).toEqual(DEFAULT_FILTERS);
     localStorage.setItem(
       "lista-mercado:filters",
-      JSON.stringify({ search: "", hideBought: false, category: "Otra", frequency: "" }),
+      JSON.stringify({ search: "", hideBought: false, category: "Otra", frequency: [] }),
     );
     expect(loadFilters()).toEqual(DEFAULT_FILTERS);
+  });
+
+  it.each([
+    ["texto vacío", "", []],
+    ["una frecuencia en texto", "Semanal", ["Semanal"]],
+    ["un arreglo con duplicados e inválidos", ["Quincenal", "Nunca", "Quincenal", 3], ["Quincenal"]],
+    ["un valor desconocido", "Nunca", []],
+    ["un número", 7, []],
+  ])("convierte frequency guardada como %s", (_name, stored, expected) => {
+    localStorage.setItem(
+      "lista-mercado:filters",
+      JSON.stringify({ search: "", hideBought: false, category: "", frequency: stored }),
+    );
+    expect(loadFilters().frequency).toEqual(expected);
   });
 
   it("construye un objeto nuevo con los 4 campos y rechaza búsquedas largas", () => {

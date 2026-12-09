@@ -4,7 +4,7 @@ export const DEFAULT_FILTERS: Filters = {
   search: "",
   hideBought: false,
   category: "",
-  frequency: "",
+  frequency: [],
 };
 
 function normalize(text: string): string {
@@ -21,6 +21,6 @@ export function filterItems(items: Item[], filters: Filters): Item[] {
       (!search || normalize(item.name).includes(search)) &&
       (!filters.hideBought || !item.bought) &&
       (!filters.category || item.category === filters.category) &&
-      (!filters.frequency || item.frequency === filters.frequency),
+      (filters.frequency.length === 0 || filters.frequency.includes(item.frequency)),
   );
 }

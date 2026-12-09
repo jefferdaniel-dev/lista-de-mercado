@@ -38,7 +38,7 @@ export type Filters = {
   search: string;
   hideBought: boolean;
   category: Category | "";
-  frequency: Frequency | "";
+  frequency: Frequency[];
 };
 
 export type View = "table" | "cards" | "shop";

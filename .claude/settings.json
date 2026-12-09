@@ -15,6 +15,7 @@
       "Read(./.env.local)",
       "Read(./.env.*.local)",
       "Read(./.env.production)",
+      "Read(./private/**)",
       "Edit(./.env)",
       "Edit(./.env.local)",
       "Edit(./.env.*.local)",

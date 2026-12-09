@@ -27,7 +27,17 @@ describe("filterItems", () => {
 
   it("filtra por categoría y por frecuencia", () => {
     expect(filterItems(items, { ...DEFAULT_FILTERS, category: "Frutas" })).toHaveLength(2);
-    expect(filterItems(items, { ...DEFAULT_FILTERS, frequency: "Quincenal" })).toHaveLength(2);
+    expect(filterItems(items, { ...DEFAULT_FILTERS, frequency: ["Quincenal"] })).toHaveLength(2);
+  });
+
+  it("muestra los productos de cualquiera de las frecuencias elegidas", () => {
+    const result = filterItems(items, { ...DEFAULT_FILTERS, frequency: ["Semanal", "Quincenal"] });
+    expect(result).toHaveLength(4);
+    expect(filterItems(items, { ...DEFAULT_FILTERS, frequency: ["Ocasional"] })).toHaveLength(0);
+  });
+
+  it("sin frecuencias elegidas muestra todos", () => {
+    expect(filterItems(items, { ...DEFAULT_FILTERS, frequency: [] })).toHaveLength(4);
   });
 
   it("combina todos los filtros", () => {
@@ -35,7 +45,7 @@ describe("filterItems", () => {
       search: "pe",
       hideBought: true,
       category: "Frutas",
-      frequency: "Quincenal",
+      frequency: ["Quincenal"],
     });
     expect(result.map((i) => i.id)).toEqual(["pera"]);
   });

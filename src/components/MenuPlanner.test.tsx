@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import ShoppingList from "./ShoppingList";
 import MenuPlanner from "./MenuPlanner";
 
@@ -56,16 +56,20 @@ describe("MenuPlanner", () => {
     expect(within(grid()).getAllByRole("columnheader")).toHaveLength(8);
   });
 
-  it("shows what is bought in week 1 and week 2", async () => {
+  it("switches between Semana 1 and Semana 2", async () => {
     await mount();
-    const week1 = screen.getByRole("button", { name: "Semana 1 · Mercado grande" });
-    const week2 = screen.getByRole("button", { name: "Semana 2 · Mercado pequeño" });
+    const week1 = screen.getByRole("button", { name: "Semana 1" });
+    const week2 = screen.getByRole("button", { name: "Semana 2" });
     expect(week1).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByText("Se compran los productos Semanal y Quincenal (incluye carnes).")).toBeInTheDocument();
     fireEvent.click(week2);
     expect(week2).toHaveAttribute("aria-pressed", "true");
     expect(week1).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByText("Se compran solo los productos Semanal (verduras y frescos).")).toBeInTheDocument();
+  });
+
+  it("does not mention the market type or which products are bought", async () => {
+    await mount();
+    expect(screen.queryByText(/Mercado grande|Mercado pequeño/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Se compran/)).not.toBeInTheDocument();
   });
 
   it("returns focus to the grid meal button after saving", async () => {
@@ -105,7 +109,7 @@ describe("MenuPlanner", () => {
   it("keeps each week separate", async () => {
     await mount();
     planLunch("Lentejas");
-    fireEvent.click(screen.getByRole("button", { name: "Semana 2 · Mercado pequeño" }));
+    fireEvent.click(screen.getByRole("button", { name: "Semana 2" }));
     expect(within(grid()).getByRole("button", { name: /^Almuerzo · Lunes/ })).toHaveTextContent("+ Planear");
   });
 
@@ -117,6 +121,59 @@ describe("MenuPlanner", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(within(grid()).getByRole("button", { name: /^Almuerzo · Lunes/ })).toHaveTextContent("+ Planear");
     expect(screen.getByText(/0 de 35 comidas planeadas/)).toBeInTheDocument();
+  });
+
+  it("undoes Borrar esta comida, restoring adults and baby", async () => {
+    await mount();
+    planLunch("Lentejas", "Puré");
+    const dialog = openCell("Almuerzo", "Lunes");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Borrar esta comida" }));
+    const toast = screen.getByRole("status");
+    expect(toast).toHaveTextContent("Comida borrada");
+    fireEvent.click(within(toast).getByRole("button", { name: "Deshacer" }));
+    const cell = within(grid()).getByRole("button", { name: /^Almuerzo · Lunes/ });
+    expect(cell).toHaveTextContent("Lentejas");
+    expect(cell).toHaveTextContent("Puré");
+    expect(JSON.parse(localStorage.getItem(KEY) ?? "null").weeks[0][0][2]).toEqual({ adult: "Lentejas", baby: "Puré" });
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("the deleted-meal notice disappears when another meal is opened", async () => {
+    await mount();
+    planLunch("Lentejas");
+    const dialog = openCell("Almuerzo", "Lunes");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Borrar esta comida" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Comida borrada");
+    openCell("Cena", "Martes");
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("the deleted-meal notice disappears after 5 seconds", async () => {
+    await mount();
+    planLunch("Lentejas");
+    const dialog = openCell("Almuerzo", "Lunes");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Borrar esta comida" }));
+      act(() => {
+        vi.advanceTimersByTime(5100);
+      });
+      expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("restores the previous baby dish when the same-as-adults box is unchecked", async () => {
+    await mount();
+    const dialog = openCell("Cena", "Martes");
+    const baby = within(dialog).getByLabelText(/Bebé · opcional/);
+    fireEvent.change(baby, { target: { value: "Papilla" } });
+    const box = within(dialog).getByRole("checkbox", { name: "El bebé come lo mismo (en puré)" });
+    fireEvent.click(box);
+    expect(baby).toHaveValue("Lo mismo, en puré");
+    fireEvent.click(box);
+    expect(baby).toHaveValue("Papilla");
   });
 
   it("fills the baby dish when the baby eats the same", async () => {

@@ -1,11 +1,16 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MAX_IMPORT_BYTES } from "@/lib/storage";
+import { emptyMenu, withMeal } from "@/lib/menu";
+import { MAX_IMPORT_BYTES, loadMenu, saveMenu } from "@/lib/storage";
 import type { Item } from "@/lib/types";
 import ShoppingList from "./ShoppingList";
 
 const KEY = "lista-mercado:items";
 const BACKUP = "lista-mercado:items-backup:";
+const MENU_BACKUP = "lista-mercado:menu-backup:";
+const menuA = withMeal(emptyMenu(), 0, 0, 0, { adult: "Sopa", baby: "Puré" });
+const menuB = withMeal(emptyMenu(), 1, 2, 3, { adult: "Arepa", baby: "" });
+const menuFile = (menu: unknown) => ({ version: 1, weeks: menu });
 
 const item = (over: Partial<Item>): Item => ({
   id: "x",
@@ -27,6 +32,7 @@ const papa = item({ id: "p", name: "Papa", emoji: "🥔", amount: 2, unit: "kg",
 const leche = item({ id: "l", name: "Leche", price: 5000, priceMode: "total", frequency: "Quincenal" });
 const arrozV1 = { id: "a", name: "Arroz", emoji: "🍚", bought: false, quantity: "2 kg", frequency: "Ocasional", category: "Abarrotes" };
 
+const freqGroup = () => screen.getByRole("group", { name: "Frecuencia" });
 const store = (items: Item[]) =>
   localStorage.setItem(KEY, JSON.stringify({ version: 2, items }));
 const saved = (): Item[] => JSON.parse(localStorage.getItem(KEY) ?? "null").items;
@@ -195,15 +201,13 @@ describe("comprado y filtros", () => {
     expect(screen.getByText(/1 de 2 productos visibles/)).toBeInTheDocument();
   });
 
-  it("restablecer filtros vuelve a los valores por defecto", async () => {
-    store([papa, leche]);
+  it("marcar Semanal y Quincenal muestra ambos y oculta Ocasional", async () => {
+    store([papa, leche, item({ id: "a", name: "Arroz", frequency: "Ocasional" })]);
     await mount();
-    fireEvent.change(screen.getByLabelText("Buscar"), { target: { value: "pap" } });
-    fireEvent.change(screen.getByLabelText("Frecuencia"), { target: { value: "Semanal" } });
-    fireEvent.click(screen.getByRole("button", { name: "Restablecer filtros" }));
-    expect(screen.getByText(/2 de 2 productos visibles/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Buscar")).toHaveValue("");
-    expect(screen.getByLabelText("Frecuencia")).toHaveValue("");
+    fireEvent.click(within(freqGroup()).getByRole("checkbox", { name: "Semanal" }));
+    fireEvent.click(within(freqGroup()).getByRole("checkbox", { name: "Quincenal" }));
+    expect(screen.getByText(/2 de 3 productos visibles/)).toBeInTheDocument();
+    expect(screen.queryByText("Arroz")).not.toBeInTheDocument();
   });
 });
 
@@ -272,6 +276,42 @@ describe("agregar producto", () => {
     fireEvent.click(form.getByRole("button", { name: "Guardar" }));
     expect(form.getByRole("alert")).toHaveTextContent(/cantidad/i);
     expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it("el campo Emoji arranca vacío con 🛒 como marcador y guarda 🛒 si queda vacío", async () => {
+    await mount();
+    const form = openNewForm();
+    const field = form.getByLabelText("Emoji");
+    expect(field).toHaveValue("");
+    expect(field).toHaveAttribute("placeholder", "🛒");
+    fireEvent.change(form.getByLabelText("Nombre"), { target: { value: "Arroz" } });
+    fireEvent.click(form.getByRole("button", { name: "Guardar" }));
+    expect(saved()[0].emoji).toBe("🛒");
+  });
+
+  it("escribir el nombre sugiere emojis sin ponerlos solos", async () => {
+    await mount();
+    const form = openNewForm();
+    fireEvent.change(form.getByLabelText("Nombre"), { target: { value: "Bananos" } });
+    expect(form.getByRole("button", { name: "Usar emoji 🍌" })).toBeInTheDocument();
+    expect(form.getByLabelText("Emoji")).toHaveValue("");
+  });
+
+  it("tocar una sugerencia la deja en el campo y se guarda", async () => {
+    await mount();
+    const form = openNewForm();
+    fireEvent.change(form.getByLabelText("Nombre"), { target: { value: "Bananos" } });
+    fireEvent.click(form.getByRole("button", { name: "Usar emoji 🍌" }));
+    expect(form.getByLabelText("Emoji")).toHaveValue("🍌");
+    fireEvent.click(form.getByRole("button", { name: "Guardar" }));
+    expect(saved()[0].emoji).toBe("🍌");
+  });
+
+  it("un nombre sin coincidencia no muestra sugerencias", async () => {
+    await mount();
+    const form = openNewForm();
+    fireEvent.change(form.getByLabelText("Nombre"), { target: { value: "xyzzy" } });
+    expect(form.queryByRole("button", { name: /Usar emoji/ })).not.toBeInTheDocument();
   });
 
   it("nunca reutiliza un id existente", async () => {
@@ -345,6 +385,7 @@ describe("detalle", () => {
   it("Escape lo cierra sin guardar", async () => {
     store([papa]);
     await mount();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
     const form = openPapaDetail();
     fireEvent.change(form.getByLabelText("Precio por kg"), { target: { value: "9999" } });
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
@@ -385,6 +426,155 @@ describe("detalle", () => {
   });
 });
 
+describe("deshacer al marcar", () => {
+  afterEach(() => vi.useRealTimers());
+
+  async function hidePapa(fakeTimers = false) {
+    store([papa, leche]);
+    await mount();
+    if (fakeTimers) vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    setView("Tabla");
+    fireEvent.click(screen.getByLabelText("Ocultar comprados"));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Comprado: Papa" }));
+  }
+
+  it("con Ocultar comprados avisa y Deshacer desmarca el producto", async () => {
+    await hidePapa();
+    const toast = screen.getByRole("status");
+    expect(toast).toHaveTextContent("Papa marcado");
+    fireEvent.click(within(toast).getByRole("button", { name: "Deshacer" }));
+    expect(screen.getByRole("button", { name: "Papa" })).toBeInTheDocument();
+    expect(saved().find((i) => i.id === "p")?.bought).toBe(false);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("sin el filtro no hay aviso", async () => {
+    store([papa, leche]);
+    await mount();
+    setView("Tabla");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Comprado: Papa" }));
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("también avisa en la vista de tarjetas", async () => {
+    store([papa, leche]);
+    await mount();
+    setView("Tarjetas");
+    fireEvent.click(screen.getByLabelText("Ocultar comprados"));
+    fireEvent.click(screen.getByRole("button", { name: "Comprado: Papa" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Papa marcado");
+  });
+
+  it("el aviso desaparece a los 5 segundos", async () => {
+    await hidePapa(true);
+    act(() => {
+      vi.advanceTimersByTime(4900);
+    });
+    expect(screen.getByRole("status")).not.toBeEmptyDOMElement();
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("dos productos con el mismo nombre: el segundo aviso dura 5 s completos", async () => {
+    const papa2 = { ...papa, id: "p2" };
+    store([papa, papa2]);
+    await mount();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    setView("Tabla");
+    fireEvent.click(screen.getByLabelText("Ocultar comprados"));
+    fireEvent.click(screen.getAllByRole("checkbox", { name: "Comprado: Papa" })[0]);
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Comprado: Papa" }));
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(screen.getByRole("status")).toHaveTextContent("Papa marcado");
+    act(() => {
+      vi.advanceTimersByTime(2100);
+    });
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("el aviso desaparece al abrir el detalle de otro producto", async () => {
+    await hidePapa();
+    fireEvent.click(screen.getByRole("button", { name: "Leche" }));
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("la siguiente marca reemplaza el aviso", async () => {
+    await hidePapa();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Comprado: Leche" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Leche marcado");
+  });
+});
+
+describe("descartar cambios del detalle", () => {
+  const dirty = async () => {
+    store([papa]);
+    await mount();
+    const form = openPapaDetail();
+    fireEvent.change(form.getByLabelText("Precio por kg"), { target: { value: "9999" } });
+    return form;
+  };
+
+  it("con cambios, Escape pregunta y cancelar conserva lo escrito", async () => {
+    const form = await dirty();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(confirm).toHaveBeenCalledWith("¿Descartar los cambios?");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(form.getByLabelText("Precio por kg")).toHaveValue("9999");
+  });
+
+  it("con cambios, la flecha de volver pregunta y aceptar cierra", async () => {
+    const form = await dirty();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    fireEvent.click(form.getByRole("button", { name: "Cerrar" }));
+    expect(confirm).toHaveBeenCalledWith("¿Descartar los cambios?");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("con cambios, tocar el fondo pregunta", async () => {
+    await dirty();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    fireEvent.click(screen.getByTestId("backdrop"));
+    expect(confirm).toHaveBeenCalledWith("¿Descartar los cambios?");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("sin cambios cierra sin preguntar", async () => {
+    store([papa]);
+    await mount();
+    const confirm = vi.spyOn(window, "confirm");
+    openPapaDetail();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(confirm).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("producto nuevo sin tocar nada: Escape cierra sin preguntar", async () => {
+    store([papa]);
+    await mount();
+    const confirm = vi.spyOn(window, "confirm");
+    openNewForm();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(confirm).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("guardar no pregunta", async () => {
+    const form = await dirty();
+    const confirm = vi.spyOn(window, "confirm");
+    fireEvent.click(form.getByRole("button", { name: "Guardar" }));
+    expect(confirm).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
 describe("eliminar desde la tabla", () => {
   it("cancelar la confirmación conserva el producto", async () => {
     store([papa, leche]);
@@ -417,6 +607,67 @@ describe("eliminar desde la tabla", () => {
   });
 });
 
+describe("desmarcar todos", () => {
+  const boughtPapa = { ...papa, bought: true };
+  const boughtLeche = { ...leche, bought: true };
+
+  it("aceptar desmarca todos los comprados, incluso los ocultos por un filtro, y conserva precios", async () => {
+    store([boughtPapa, boughtLeche]);
+    await mount();
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Papa" } });
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: "Desmarcar todos" }));
+    expect(saved().map((i) => [i.bought, i.price])).toEqual([
+      [false, 3000],
+      [false, 5000],
+    ]);
+  });
+
+  it("tras desmarcar, el botón queda deshabilitado", async () => {
+    store([boughtPapa, boughtLeche]);
+    await mount();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: "Desmarcar todos" }));
+    expect(screen.getByRole("button", { name: "Desmarcar todos" })).toBeDisabled();
+  });
+
+  it("en plural la confirmación dice 2 productos comprados", async () => {
+    store([boughtPapa, boughtLeche]);
+    await mount();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    fireEvent.click(screen.getByRole("button", { name: "Desmarcar todos" }));
+    expect(confirm).toHaveBeenCalledWith("¿Desmarcar 2 productos comprados?");
+  });
+
+  it("ya no existe el botón Restablecer filtros", async () => {
+    store([papa, leche]);
+    await mount();
+    expect(screen.queryByRole("button", { name: "Restablecer filtros" })).not.toBeInTheDocument();
+  });
+
+  it("cancelar no cambia nada", async () => {
+    store([boughtPapa, boughtLeche]);
+    await mount();
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    fireEvent.click(screen.getByRole("button", { name: "Desmarcar todos" }));
+    expect(saved()).toEqual([boughtPapa, boughtLeche]);
+  });
+
+  it("en singular la confirmación dice 1 producto comprado", async () => {
+    store([boughtPapa, leche]);
+    await mount();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    fireEvent.click(screen.getByRole("button", { name: "Desmarcar todos" }));
+    expect(confirm).toHaveBeenCalledWith("¿Desmarcar 1 producto comprado?");
+  });
+
+  it("sin comprados el botón está deshabilitado", async () => {
+    store([papa, leche]);
+    await mount();
+    expect(screen.getByRole("button", { name: "Desmarcar todos" })).toBeDisabled();
+  });
+});
+
 describe("descargar JSON", () => {
   function setupDownload() {
     const result = { blob: undefined as Blob | undefined, download: "" };
@@ -445,7 +696,20 @@ describe("descargar JSON", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Comprado: Papa" }));
     const result = setupDownload();
     fireEvent.click(screen.getByRole("button", { name: "Descargar JSON" }));
-    expect(JSON.parse(await result.blob!.text())).toEqual({ version: 2, items: [{ ...papa, bought: true }] });
+    expect(JSON.parse(await result.blob!.text())).toEqual({
+      version: 2,
+      items: [{ ...papa, bought: true }],
+      menu: menuFile(emptyMenu()),
+    });
+  });
+
+  it("el archivo incluye el menú guardado", async () => {
+    store([papa]);
+    saveMenu(menuA);
+    await mount();
+    const result = setupDownload();
+    fireEvent.click(screen.getByRole("button", { name: "Descargar JSON" }));
+    expect(JSON.parse(await result.blob!.text()).menu).toEqual(menuFile(menuA));
   });
 
   it("libera la URL temporal después de la descarga", async () => {
@@ -512,6 +776,79 @@ describe("cargar JSON", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/no es válido/i);
     expect(confirm).not.toHaveBeenCalled();
     expect(saved()).toEqual([papa]);
+  });
+
+  it("un archivo con menú reemplaza lista y menú tras confirmar", async () => {
+    store([papa]);
+    saveMenu(menuA);
+    await mount();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    await loadFile(JSON.stringify({ version: 2, items: [leche], menu: menuFile(menuB) }));
+    expect(await screen.findByRole("button", { name: "Leche" })).toBeInTheDocument();
+    expect(loadMenu().menu).toEqual(menuB);
+  });
+
+  it("la confirmación avisa que también se reemplaza el menú", async () => {
+    store([papa]);
+    await mount();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await loadFile(JSON.stringify({ version: 2, items: [leche], menu: menuFile(menuB) }));
+    expect(confirm.mock.calls[0][0]).toMatch(/también.*menú/i);
+  });
+
+  it("sin menú guardado no crea respaldo del menú", async () => {
+    store([papa]);
+    await mount();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    await loadFile(JSON.stringify({ version: 2, items: [leche], menu: menuFile(menuB) }));
+    expect(await screen.findByRole("button", { name: "Leche" })).toBeInTheDocument();
+    expect(Object.keys(localStorage).some((k) => k.startsWith(MENU_BACKUP))).toBe(false);
+    expect(loadMenu().menu).toEqual(menuB);
+  });
+
+  it("si no se puede guardar el menú lo avisa en el estado", async () => {
+    store([papa]);
+    await mount();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const set = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, k, v) {
+      if (k === "lista-mercado:menu") throw new Error("quota");
+      set.call(this, k, v);
+    });
+    await loadFile(JSON.stringify({ version: 2, items: [leche], menu: menuFile(menuB) }));
+    expect(await screen.findByText(/menú no se pudo guardar/i)).toHaveAttribute("role", "status");
+  });
+
+  it("antes de reemplazar el menú respalda el actual", async () => {
+    store([papa]);
+    saveMenu(menuA);
+    await mount();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    await loadFile(JSON.stringify({ version: 2, items: [leche], menu: menuFile(menuB) }));
+    const backup = Object.keys(localStorage).find((k) => k.startsWith(MENU_BACKUP));
+    expect(JSON.parse(localStorage.getItem(backup!) ?? "null")).toEqual(menuFile(menuA));
+  });
+
+  it("un archivo sin menú conserva el menú actual", async () => {
+    store([papa]);
+    saveMenu(menuA);
+    await mount();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    await loadFile(JSON.stringify({ version: 2, items: [leche] }));
+    expect(await screen.findByRole("button", { name: "Leche" })).toBeInTheDocument();
+    expect(loadMenu().menu).toEqual(menuA);
+  });
+
+  it("un menú inválido muestra error y no cambia lista ni menú", async () => {
+    store([papa]);
+    saveMenu(menuA);
+    await mount();
+    const confirm = vi.spyOn(window, "confirm");
+    await loadFile(JSON.stringify({ version: 2, items: [leche], menu: { version: 1, weeks: [] } }));
+    expect(screen.getByRole("alert")).toHaveTextContent(/no es válido/i);
+    expect(confirm).not.toHaveBeenCalled();
+    expect(saved()).toEqual([papa]);
+    expect(loadMenu().menu).toEqual(menuA);
   });
 
   it("un archivo demasiado grande se rechaza sin leerlo", async () => {

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyMenu, withMeal } from "./menu";
-import { loadMenu, saveMenu } from "./storage";
+import { backupMenu, exportJson, loadMenu, parseImport, parseMenu, saveMenu } from "./storage";
 
 const KEY = "lista-mercado:menu";
 const BACKUP = "lista-mercado:menu-backup:";
@@ -68,5 +68,82 @@ describe("menu storage", () => {
       throw new Error("full");
     });
     expect(saveMenu(planned)).toBe(false);
+  });
+});
+
+type RawMenu = { version: number; weeks: Record<string, unknown>[][][] };
+
+describe("parseMenu", () => {
+  const file = (): RawMenu => JSON.parse(JSON.stringify({ version: 1, weeks: planned }));
+
+  it("accepts a valid menu", () => {
+    expect(parseMenu(file())).toEqual(planned);
+  });
+
+  it("rebuilds meals with only adult and baby", () => {
+    const raw = file();
+    raw.weeks[0][0][0] = { adult: "Arepa", baby: "", extra: 1 };
+    expect(parseMenu(raw)?.[0][0][0]).toEqual({ adult: "Arepa", baby: "" });
+  });
+
+  it.each([
+    ["wrong version", (m: RawMenu) => { m.version = 2; }],
+    ["a missing week", (m: RawMenu) => { m.weeks.pop(); }],
+    ["a missing day", (m: RawMenu) => { m.weeks[0].pop(); }],
+    ["a missing meal", (m: RawMenu) => { m.weeks[0][0].pop(); }],
+    ["a non-text dish", (m: RawMenu) => { m.weeks[0][0][0].adult = 5; }],
+    ["a dish over 200 characters", (m: RawMenu) => { m.weeks[0][0][0].baby = "a".repeat(201); }],
+  ])("rejects %s", (_name, mutate) => {
+    const raw = file();
+    mutate(raw);
+    expect(parseMenu(raw)).toBeNull();
+  });
+
+  it("rejects non-objects", () => {
+    expect(parseMenu(null)).toBeNull();
+    expect(parseMenu([])).toBeNull();
+  });
+});
+
+describe("backupMenu", () => {
+  it("stores the menu in a backup key", () => {
+    expect(backupMenu(planned)).toBe(true);
+    expect(backups().map((k) => JSON.parse(localStorage.getItem(k) ?? "null"))).toEqual([
+      { version: 1, weeks: planned },
+    ]);
+  });
+});
+
+describe("parseImport", () => {
+  const items = { version: 2, items: [] };
+
+  it("returns a null menu when the file has none", () => {
+    expect(parseImport(items)).toEqual({ items: [], menu: null });
+  });
+
+  it("returns the menu when it is valid", () => {
+    expect(parseImport({ ...items, menu: { version: 1, weeks: planned } })).toEqual({
+      items: [],
+      menu: planned,
+    });
+  });
+
+  it("returns null when the menu is invalid", () => {
+    expect(parseImport({ ...items, menu: { version: 1, weeks: [] } })).toBeNull();
+  });
+
+  it("returns null when the menu is null", () => {
+    expect(parseImport({ ...items, menu: null })).toBeNull();
+  });
+});
+
+describe("exportJson", () => {
+  it("includes the items and the saved menu", () => {
+    saveMenu(planned);
+    expect(JSON.parse(exportJson([]))).toEqual({
+      version: 2,
+      items: [],
+      menu: { version: 1, weeks: planned },
+    });
   });
 });

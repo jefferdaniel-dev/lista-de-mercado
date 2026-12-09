@@ -173,20 +173,25 @@ function rescueItems(data: unknown): Item[] {
   return items;
 }
 
+// Antes el filtro guardaba una sola frecuencia en texto ("" = todas).
+function parseFrequencies(data: unknown): Frequency[] {
+  const values = Array.isArray(data) ? data : [data];
+  return FREQUENCIES.filter((f) => values.includes(f));
+}
+
 function parseFilters(data: unknown): Filters | null {
   if (
     isRecord(data) &&
     typeof data.search === "string" &&
     data.search.length <= MAX_SEARCH &&
     typeof data.hideBought === "boolean" &&
-    (data.category === "" || CATEGORIES.includes(data.category as Category)) &&
-    (data.frequency === "" || FREQUENCIES.includes(data.frequency as Frequency))
+    (data.category === "" || CATEGORIES.includes(data.category as Category))
   ) {
     return {
       search: data.search,
       hideBought: data.hideBought,
       category: data.category as Category | "",
-      frequency: data.frequency as Frequency | "",
+      frequency: parseFrequencies(data.frequency),
     };
   }
   return null;
@@ -306,7 +311,7 @@ function toMeal(value: unknown): Meal | null {
     : null;
 }
 
-function parseMenu(data: unknown): Menu | null {
+export function parseMenu(data: unknown): Menu | null {
   if (!isRecord(data) || data.version !== MENU_VERSION || !Array.isArray(data.weeks)) return null;
   const weeks = data.weeks as unknown[];
   if (weeks.length !== WEEKS.length) return null;
@@ -369,3 +374,24 @@ export function loadMenu(): { menu: Menu; canSave: boolean } {
 
 export const saveMenu = (menu: Menu): boolean =>
   write(KEYS.menu, { version: MENU_VERSION, weeks: menu });
+
+export const backupMenu = (menu: Menu): boolean =>
+  typeof window !== "undefined" &&
+  backupRaw(JSON.stringify({ version: MENU_VERSION, weeks: menu }), KEYS.menuBackup);
+
+// Archivo de respaldo: lista y menú actual juntos.
+export const exportJson = (items: Item[]): string =>
+  JSON.stringify({
+    version: ITEMS_VERSION,
+    items,
+    menu: { version: MENU_VERSION, weeks: loadMenu().menu },
+  });
+
+// menu es null si el archivo no trae menú; si lo trae y es inválido, todo es null.
+export function parseImport(data: unknown): { items: Item[]; menu: Menu | null } | null {
+  const items = parseItems(data);
+  if (!items) return null;
+  if (!isRecord(data) || !Object.hasOwn(data, "menu")) return { items, menu: null };
+  const menu = parseMenu(data.menu);
+  return menu ? { items, menu } : null;
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import {
   DAYS,
   MEALS,
@@ -8,6 +8,7 @@ import {
   MEAL_ICONS,
   SHORT_DAYS,
   WEEKS,
+  emptyMeal,
   emptyMenu,
   isPlanned,
   plannedCount,
@@ -18,6 +19,7 @@ import {
 import { loadMenu, saveMenu } from "@/lib/storage";
 import MealEditor from "./MealEditor";
 import SectionNav from "./SectionNav";
+import UndoToast from "./UndoToast";
 
 const SEGMENT = "rounded-lg px-3 text-sm font-semibold";
 
@@ -43,6 +45,8 @@ export default function MenuPlanner() {
   const [week, setWeek] = useState(0);
   const [day, setDay] = useState(0);
   const [editing, setEditing] = useState<{ day: number; meal: number } | null>(null);
+  const [deleted, setDeleted] = useState<{ week: number; day: number; meal: number; value: Meal; key: number } | null>(null);
+  const noticeCount = useRef(0);
 
   // localStorage solo existe en el navegador: se lee tras montar y nada se escribe antes.
   useEffect(() => {
@@ -54,12 +58,30 @@ export default function MenuPlanner() {
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
 
-  function saveMeal(value: Meal) {
-    if (!editing) return;
-    const next = withMeal(menu, week, editing.day, editing.meal, value);
+  function write(next: Menu) {
     setMenu(next);
     if (canSave) setSaveFailed(!saveMenu(next));
+  }
+
+  function saveMeal(value: Meal) {
+    if (!editing) return;
+    write(withMeal(menu, week, editing.day, editing.meal, value));
+    setDeleted(null);
     setEditing(null);
+  }
+
+  function deleteMeal() {
+    if (!editing) return;
+    const { day: d, meal: m } = editing;
+    setDeleted({ week, day: d, meal: m, value: menu[week][d][m], key: ++noticeCount.current });
+    write(withMeal(menu, week, d, m, emptyMeal()));
+    setEditing(null);
+  }
+
+  function undoDelete() {
+    if (!deleted) return;
+    write(withMeal(menu, deleted.week, deleted.day, deleted.meal, deleted.value));
+    setDeleted(null);
   }
 
   const days = menu[week];
@@ -71,6 +93,7 @@ export default function MenuPlanner() {
   // Enfocar el botón antes de abrir: Safari no lo enfoca al tocar y el diálogo no sabría adónde devolver el foco.
   const open = (e: MouseEvent<HTMLButtonElement>, d: number, m: number) => {
     e.currentTarget.focus();
+    setDeleted(null);
     setEditing({ day: d, meal: m });
   };
 
@@ -113,9 +136,6 @@ export default function MenuPlanner() {
               </button>
             ))}
           </div>
-          <p className="rounded-xl border border-bg-highlight bg-bg-dark px-4 py-3 text-sm text-fg-dark">
-            {WEEKS[week].buys}
-          </p>
 
           <section aria-label="Cuadrícula de la semana" className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[56rem] table-fixed border-separate border-spacing-1.5">
@@ -214,6 +234,13 @@ export default function MenuPlanner() {
         </>
       )}
 
+      <UndoToast
+        message={deleted ? "Comida borrada" : null}
+        noticeKey={deleted?.key ?? 0}
+        onUndo={undoDelete}
+        onDismiss={() => setDeleted(null)}
+      />
+
       {editing && (
         <MealEditor
           key={`${week}-${editing.day}-${editing.meal}`}
@@ -223,6 +250,7 @@ export default function MenuPlanner() {
           dayName={DAYS[editing.day]}
           weekLabel={WEEKS[week].label}
           onSave={saveMeal}
+          onDelete={deleteMeal}
           onClose={() => setEditing(null)}
         />
       )}

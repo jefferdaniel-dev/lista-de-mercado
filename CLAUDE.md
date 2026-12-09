@@ -1,6 +1,6 @@
 # Reglas del proyecto
 
-Proyecto: lista del mercado web y móvil (responsive). Vista de tabla y vista de tarjetas, filtros con actualización inmediata y botón para restablecerlos. Por ahora los datos viven en el navegador (`localStorage`).
+Proyecto: lista del mercado web y móvil (responsive). Vista de tabla y vista de tarjetas, filtros con actualización inmediata y botón para desmarcar todos los comprados. Por ahora los datos viven en el navegador (`localStorage`).
 Stack: Next.js (App Router) + TypeScript + Tailwind CSS, desplegable en Vercel. Pruebas con Vitest + Testing Library. Colores del tema Tokyo Night (VS Code).
 Fases futuras (no se construyen antes de su tarea): Firebase (Auth + Firestore, una lista por usuario), agente con LangGraph y scraping de precios (Olímpica, Carulla, Jumbo, S Mercado) para comparar.
 
@@ -17,7 +17,7 @@ Fases futuras (no se construyen antes de su tarea): Firebase (Auth + Firestore, 
 
 ## Flujo de trabajo (orquestador + subagentes)
 - Trabajo guiado por `brain/tasks.md`. Una tarea a la vez, vía `/hiruzen` (orquestador).
-- HIRUZEN delega: PICCOLO implementa; ROCK LEE corre pruebas y build; SHIKAMARU vigila el alcance; FURY la seguridad; KAKASHI las buenas prácticas de front; JUEZ diagnostica un FAIL antes de reintentar.
+- HIRUZEN delega: PICCOLO implementa; ROCK LEE corre pruebas y build; SHIKAMARU vigila el alcance; FURY la seguridad; KAKASHI las buenas prácticas de front; JUEZ diagnostica un FAIL antes de reintentar; INO hace auditorías de UX/UI en el navegador, solo cuando el usuario las pide.
 - Antes de escribir el criterio de una tarea nueva, confirmar con el usuario el comportamiento esperado en sus propias palabras; si admite dos lecturas, preguntar.
 - Leer `brain/decisions.md` y las últimas entradas de `brain/log.md` antes de empezar.
 - Prueba primero (falla), luego el código mínimo que la hace pasar.

@@ -68,3 +68,43 @@
 ## 2026-12-08 · P1 — despliegue en Vercel (done)
 - El usuario inició sesión en Vercel (Hobby), conectó GitHub y verificó su identidad; el orquestador importó el repo con la configuración por defecto (Next.js, sin variables de entorno) y pulsó Deploy. Build de 51b04f9 en 36 s.
 - Producción: https://lista-de-mercado-cyan.vercel.app. Verificado en el navegador: / arranca vacía y /menu carga con la navegación. README con el enlace a la app.
+
+## 2026-12-08 · T5 — menú en Descargar/Cargar JSON (done, reintento 1)
+- PICCOLO: exportJson, parseImport, parseMenu exportado y backupMenu en storage.ts; ShoppingList descarga lista + menú y carga con menú opcional.
+- Intento 1: ROCK LEE PASS (158 pruebas, lint, build); FURY PASS; KAKASHI FAIL (faltan pruebas de storage de parseImport/exportJson; una prueba con dos intenciones; respaldo de un menú vacío). Sin JUEZ: causas con archivo y línea (culpa PRUEBA y CÓDIGO menor).
+- Reintento 1 incluye además la observación de FURY: aviso específico si la lista se cargó pero el menú no se pudo guardar.
+- Reintento 1: pruebas de parseImport/exportJson, prueba de confirmación separada, sin respaldo de menú vacío, aviso si el menú no se guarda. ROCK LEE PASS (166 pruebas, lint, build); KAKASHI PASS. Orquestador en navegador: Descargar JSON trae version 2, 76 productos y menu 2×7×5, mismo nombre de archivo.
+
+## 2026-12-08 · T6 · Pie de autoría, menú sin tipo de mercado y frecuencia múltiple — done
+- Archivos: `src/components/Footer.tsx` (+test), `src/app/layout.tsx`, `LICENSE` (MIT), `README.md` (sección Licencia), `src/lib/menu.ts`, `src/components/MenuPlanner.tsx` (+test), `src/lib/types.ts`, `src/lib/filters.ts` (+test), `src/lib/storage.ts` (`parseFrequencies` convierte el formato viejo de filtros, +test), `src/components/ShoppingList.tsx` (fieldset de casillas, +test).
+- Validación: ROCK LEE PASS (178 pruebas en 9 archivos, lint, build); KAKASHI PASS (notas menores: formato de layout, corregido; contraste de `text-comment` en el pie, ya usado en otras partes); FURY PASS.
+- Navegador a 375 px: casillas de 40 px sin desborde; Semanal muestra 20 de 76, Semanal + Quincenal 36 de 76, Restablecer vuelve a 76; el menú solo muestra "Semana 1" / "Semana 2", sin la franja; el pie se ve en ambas páginas.
+- T7: el usuario respondió las preguntas abiertas (anotadas en tasks.md).
+
+## 2026-12-08 · T8 · Desmarcar todos — intento 1 FAIL
+- KAKASHI FAIL: faltaba la prueba de que "Restablecer filtros" ya no existe; una prueba verificaba cuatro cosas a la vez. ROCK LEE PASS (61 pruebas, lint, build). JUEZ: culpa PRUEBA, el código cumple. Reintento 1 solo en pruebas.
+
+## 2026-12-08 · T8 · Desmarcar todos — done (reintento 1)
+- Archivos: `src/components/ShoppingList.tsx` (sin "Restablecer filtros"; "Desmarcar todos" en su lugar, `uncheckAll` con confirmación y conteo, deshabilitado sin comprados), `src/components/ShoppingList.test.tsx`, `README.md` (texto de filtros), `CLAUDE.md` (descripción), `brain/decisions.md` (D17).
+- Validación: ROCK LEE PASS (64 pruebas del archivo; lint y build PASS en el intento 1); KAKASHI PASS. Nota menor: no hay prueba de que el resumen de gasto cambie al desmarcar.
+- Navegador a 375 px: botón de 40 px en el lugar del anterior, sin desborde; con confirmación cancelada la lista guardada no cambia.
+
+## 2026-12-08 · T10 · Emoji sugerido según el nombre — done
+- Archivos: `src/lib/emoji.ts` (+test: `suggestEmojis`, diccionario por palabra completa, sin tildes, singular/plural, máx. 4), `src/components/ItemDetail.tsx` (emoji vacío con 🛒 tenue en producto nuevo; botones "Usar emoji …" de 44 px), `src/components/ShoppingList.test.tsx` (4 pruebas).
+- Validación: ROCK LEE PASS (77 pruebas, lint, build); KAKASHI PASS con notas menores. Ajustes del orquestador: placeholder con `opacity-35` (los emojis ignoran el color del texto), "plátano" sin 🫓, prueba de que "papaya"/"panela" no cruzan con "papa"/"pan". Tras ajustes: 78 pruebas, lint y build PASS.
+- Navegador a 375 px: "Bananos" → 🍌, "Limón" → 🍋 🍋‍🟩, "xyz" sin sugerencias; nada se autocompleta; sin desborde.
+- Auditoría UX/UI (agente aparte, datos sintéticos): 20 hallazgos priorizados, pendientes de que el usuario elija.
+
+## 2026-12-08 · T11 · Paquete A de UX — intento 1 FAIL
+- ROCK LEE PASS (211 pruebas, lint, build). KAKASHI FAIL: el aviso (z-60) quedaba sobre "Guardar" si se abría un detalle con el aviso vivo; role="status" montado ya con texto; el timer no se reiniciaba con un aviso de igual texto; prueba por clases. JUEZ: CÓDIGO (1-3), PRUEBA (4). Reintento 1 con los cuatro arreglos.
+- Navegador (375 px): aviso "Bananos marcado · Deshacer" visible con botón de 44 px; "¿Descartar los cambios?" solo con cambios y cancelar conserva lo escrito. Datos del usuario restaurados y verificados iguales.
+
+## 2026-12-08 · T11 · Paquete A de UX — done (reintento 1)
+- Archivos: `src/components/UndoToast.tsx` (nuevo; región `role="status"` persistente, tarjeta con `key` por aviso, 5 s), `ShoppingList.tsx` (aviso al marcar con "Ocultar comprados"; se limpia al abrir un detalle), `ItemDetail.tsx` (`dirty` + "¿Descartar los cambios?" en Escape/flecha/fondo; `data-testid="backdrop"`), `MealEditor.tsx` (`onDelete`; el plato del bebé vuelve al desmarcar), `MenuPlanner.tsx` (borrar comida con Deshacer), pruebas en `ShoppingList.test.tsx` y `MenuPlanner.test.tsx`.
+- Validación: ROCK LEE PASS (101 pruebas de los dos archivos, lint, build; suite completa 211 en el intento 1); KAKASHI PASS. Nota menor: el `role="status"` de importación (anterior a T11) se monta con texto.
+
+## 2026-12-08 · INO · agente de auditoría UX/UI — done
+- Archivos: `.claude/agents/ino.md` (nuevo), `CLAUDE.md` (línea del flujo), `README.md` (tabla de agentes), `brain/decisions.md` (D18).
+- Validación: SHIKAMARU PASS. FURY FAIL (descargas a la carpeta del usuario, posibles instalaciones de paquetes, cierre de Edge por nombre, Grep sobre `private/`, rutas de Write) → corregido en el texto del agente → FURY PASS. Ajuste final: Read permitido también en su carpeta temporal (para ver sus capturas).
+- Pendiente para el usuario: agregar `deny` de `Read/Grep(./private/**)` en `.claude/settings.json`.
+- 2026-12-08: con aprobación del usuario, `.claude/settings.json` agrega `deny` `Read(./private/**)` (cubre también Grep y Glob).

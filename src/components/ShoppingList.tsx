@@ -6,13 +6,16 @@ import { formatCOP, spendSummary } from "@/lib/pricing";
 import {
   MAX_IMPORT_BYTES,
   backupItems,
-  itemsToJson,
+  backupMenu,
+  exportJson,
   loadFilters,
   loadItems,
+  loadMenu,
   loadView,
-  parseItems,
+  parseImport,
   saveFilters,
   saveItems,
+  saveMenu,
   saveView,
 } from "@/lib/storage";
 import {
@@ -20,14 +23,15 @@ import {
   FREQUENCIES,
   type Category,
   type Filters,
-  type Frequency,
   type Item,
   type View,
 } from "@/lib/types";
+import { plannedCount } from "@/lib/menu";
 import ItemCards from "./ItemCards";
 import ItemDetail from "./ItemDetail";
 import ItemTable from "./ItemTable";
 import SectionNav from "./SectionNav";
+import UndoToast from "./UndoToast";
 
 const VIEWS: { value: View; label: string }[] = [
   { value: "table", label: "Tabla" },
@@ -93,6 +97,8 @@ export default function ShoppingList() {
   const [editing, setEditing] = useState<{ id: string | null; newId: string } | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [importStatus, setImportStatus] = useState<string | null>(null);
+  const [undo, setUndo] = useState<{ id: string; name: string; key: number } | null>(null);
+  const noticeCount = useRef(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -112,6 +118,7 @@ export default function ShoppingList() {
   }, []);
 
   function commit(next: Item[]) {
+    setUndo(null);
     setItems(next);
     if (canSave) setSaveFailed(!saveItems(next));
   }
@@ -126,8 +133,23 @@ export default function ShoppingList() {
     saveView(next);
   }
 
-  const toggle = (id: string) =>
+  function toggle(id: string) {
+    const target = items.find((i) => i.id === id);
     commit(items.map((i) => (i.id === id ? { ...i, bought: !i.bought } : i)));
+    // Con el filtro activo, el producto marcado sale de la vista: se ofrece deshacer.
+    if (target && !target.bought && filters.hideBought) setUndo({ id, name: target.name, key: ++noticeCount.current });
+  }
+
+  function undoToggle() {
+    if (undo) commit(items.map((i) => (i.id === undo.id ? { ...i, bought: false } : i)));
+  }
+
+  function uncheckAll() {
+    const count = items.filter((i) => i.bought).length;
+    if (count === 0 || !window.confirm(`¿Desmarcar ${plural(count, "producto")} comprado${count === 1 ? "" : "s"}?`))
+      return;
+    commit(items.map((i) => (i.bought ? { ...i, bought: false } : i)));
+  }
 
   function remove(id: string): boolean {
     const target = items.find((i) => i.id === id);
@@ -148,7 +170,7 @@ export default function ShoppingList() {
   }
 
   function download() {
-    const blob = new Blob([itemsToJson(items)], { type: "application/json" });
+    const blob = new Blob([exportJson(items)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -170,35 +192,57 @@ export default function ShoppingList() {
       setImportError("El archivo es demasiado grande (máximo 1 MB). La lista no cambió.");
       return;
     }
-    let parsed: Item[] | null = null;
+    let parsed: ReturnType<typeof parseImport> = null;
     try {
-      parsed = parseItems(JSON.parse(await file.text()));
+      parsed = parseImport(JSON.parse(await file.text()));
     } catch {
       parsed = null;
     }
     if (!parsed) {
-      setImportError("El archivo no es válido: no es una lista del mercado en JSON. La lista no cambió.");
+      setImportError(
+        "El archivo no es válido: no es una lista del mercado en JSON (o su menú no es válido). Ni la lista ni el menú cambiaron.",
+      );
       return;
     }
+    const { items: next, menu } = parsed;
+    const replaceNote = menu ? " También se reemplazará el menú actual." : "";
     const message =
-      parsed.length === 0
-        ? "El archivo trae 0 productos: la lista quedará vacía. ¿Reemplazar la lista actual?"
-        : `El archivo trae ${plural(parsed.length, "producto")}. ¿Reemplazar la lista actual (${plural(items.length, "producto")})?`;
+      next.length === 0
+        ? `El archivo trae 0 productos: la lista quedará vacía. ¿Reemplazar la lista actual?${replaceNote}`
+        : `El archivo trae ${plural(next.length, "producto")}. ¿Reemplazar la lista actual (${plural(items.length, "producto")})?${replaceNote}`;
     if (!window.confirm(message)) return;
     if (items.length > 0 && !backupItems(items)) {
       setImportError("No se pudo respaldar la lista actual. Descarga el JSON antes de cargar otro.");
       return;
     }
-    commit(parsed);
-    setImportStatus(`Lista cargada: ${plural(parsed.length, "producto")}.`);
+    if (menu) {
+      const current = loadMenu();
+      const hasMeals = current.menu.some((week) => plannedCount(week) > 0);
+      if (!current.canSave || (hasMeals && !backupMenu(current.menu))) {
+        setImportError("No se pudo respaldar el menú actual. Descarga el JSON antes de cargar otro.");
+        return;
+      }
+    }
+    commit(next);
+    const menuFailed = menu !== null && !saveMenu(menu);
+    if (menuFailed) setSaveFailed(true);
+    setImportStatus(
+      `Lista cargada: ${plural(next.length, "producto")}.${menuFailed ? " El menú no se pudo guardar en este navegador." : ""}`,
+    );
   }
 
   const visible = filterItems(items, filters);
   const summary = spendSummary(items);
   const boughtCount = items.filter((i) => i.bought).length;
   const editingItem = editing?.id ? (items.find((i) => i.id === editing.id) ?? null) : null;
-  const openNew = () => setEditing({ id: null, newId: uniqueId(items) });
-  const openItem = (id: string) => setEditing({ id, newId: id });
+  const openNew = () => {
+    setUndo(null);
+    setEditing({ id: null, newId: uniqueId(items) });
+  };
+  const openItem = (id: string) => {
+    setUndo(null);
+    setEditing({ id, newId: id });
+  };
   const openFile = () => fileInput.current?.click();
 
   const storageWarning = !canSave
@@ -338,21 +382,32 @@ export default function ShoppingList() {
                     ))}
                   </select>
                 </label>
-                <label className="flex min-w-0 flex-col gap-1.5 text-xs text-fg-dark sm:flex-[1_1_150px]">
-                  <span className="sr-only sm:not-sr-only">Frecuencia</span>
-                  <select
-                    value={filters.frequency}
-                    onChange={(e) =>
-                      updateFilters({ ...filters, frequency: e.target.value as Frequency | "" })
-                    }
-                    className={FIELD}
-                  >
-                    <option value="">Frecuencia: todas</option>
-                    {FREQUENCIES.map((f) => (
-                      <option key={f}>{f}</option>
-                    ))}
-                  </select>
-                </label>
+                <fieldset className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 sm:col-auto">
+                  <legend className="sr-only sm:not-sr-only sm:mb-1.5 sm:text-xs sm:text-fg-dark">
+                    Frecuencia
+                  </legend>
+                  {FREQUENCIES.map((f) => (
+                    <label
+                      key={f}
+                      className="flex h-10 min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-terminal-black px-2 text-sm sm:px-3"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={filters.frequency.includes(f)}
+                        onChange={(e) =>
+                          updateFilters({
+                            ...filters,
+                            frequency: e.target.checked
+                              ? FREQUENCIES.filter((x) => x === f || filters.frequency.includes(x))
+                              : filters.frequency.filter((x) => x !== f),
+                          })
+                        }
+                        className="size-4.5 accent-blue"
+                      />
+                      {f}
+                    </label>
+                  ))}
+                </fieldset>
                 <label className="flex h-10 min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-terminal-black px-2 text-sm sm:px-3">
                   <input
                     type="checkbox"
@@ -364,10 +419,11 @@ export default function ShoppingList() {
                 </label>
                 <button
                   type="button"
-                  onClick={() => updateFilters(DEFAULT_FILTERS)}
-                  className="h-10 min-w-0 rounded-lg border border-red px-2 text-sm text-red hover:bg-red/10 sm:px-3.5"
+                  disabled={boughtCount === 0}
+                  onClick={uncheckAll}
+                  className="h-10 min-w-0 rounded-lg border border-red px-2 text-sm text-red hover:bg-red/10 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent sm:px-3.5"
                 >
-                  Restablecer filtros
+                  Desmarcar todos
                 </button>
                 <div
                   role="group"
@@ -431,6 +487,13 @@ export default function ShoppingList() {
           )}
         </>
       )}
+
+      <UndoToast
+        message={undo ? `${undo.name} marcado` : null}
+        noticeKey={undo?.key ?? 0}
+        onUndo={undoToggle}
+        onDismiss={() => setUndo(null)}
+      />
 
       {editing && (
         <ItemDetail

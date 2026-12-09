@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject, type KeyboardEvent } from "react";
+import { suggestEmojis } from "@/lib/emoji";
 import { formatCOP, itemTotal } from "@/lib/pricing";
 import { toItem } from "@/lib/storage";
 import {
@@ -44,7 +45,7 @@ const PESOS = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 0, useGrou
 function toForm(item: Item | null): Form {
   return {
     name: item?.name ?? "",
-    emoji: item?.emoji ?? "🛒",
+    emoji: item?.emoji ?? "",
     bought: item?.bought ?? false,
     amount: formatAmount(item?.amount ?? 1).replace(/\./g, ""),
     unit: item?.unit ?? "und",
@@ -166,6 +167,7 @@ export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelet
   const set = <K extends keyof Form>(key: K, value: Form[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
 
+  const suggestions = suggestEmojis(form.name);
   const candidate = toCandidate(form, item?.id ?? newId);
   const total = itemTotal(candidate);
   const amount = candidate.amount;
@@ -197,10 +199,18 @@ export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelet
     onSave(valid);
   }
 
+  const [initial] = useState(() => toForm(item));
+  const dirty = (Object.keys(form) as (keyof Form)[]).some((k) => form[k] !== initial[k]);
+
+  function requestClose() {
+    if (dirty && !window.confirm("¿Descartar los cambios?")) return;
+    onClose();
+  }
+
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === "Escape") {
       event.stopPropagation();
-      onClose();
+      requestClose();
       return;
     }
     if (event.key !== "Tab" || !panel.current) return;
@@ -221,7 +231,7 @@ export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelet
 
   return (
     <>
-      <div aria-hidden="true" className="fixed inset-0 z-40 bg-bg-dark/70" onClick={onClose} />
+      <div aria-hidden="true" data-testid="backdrop" className="fixed inset-0 z-40 bg-bg-dark/70" onClick={requestClose} />
       <div
         ref={panel}
         role="dialog"
@@ -235,7 +245,7 @@ export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelet
             <button
               type="button"
               aria-label="Cerrar"
-              onClick={onClose}
+              onClick={requestClose}
               className="flex size-11 flex-none items-center justify-center rounded-lg border border-terminal-black text-fg hover:bg-bg-highlight"
             >
               <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -396,7 +406,7 @@ export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelet
                   value={form.name}
                   maxLength={200}
                   onChange={(e) => set("name", e.target.value)}
-                  className={`${FIELD} h-11 text-base`}
+                  className={`${FIELD} h-11 min-w-0 text-base`}
                 />
               </label>
               <label className={LABEL}>
@@ -405,10 +415,26 @@ export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelet
                   type="text"
                   value={form.emoji}
                   maxLength={16}
+                  placeholder="🛒"
                   onChange={(e) => set("emoji", e.target.value)}
-                  className={`${FIELD} h-11 text-center text-xl`}
+                  className={`${FIELD} h-11 min-w-0 text-center text-xl placeholder:opacity-35`}
                 />
               </label>
+              {suggestions.length > 0 && (
+                <div className="col-span-2 flex flex-wrap gap-2">
+                  {suggestions.map((emoji) => (
+                    <button
+                      key={emoji}
+                      type="button"
+                      aria-label={`Usar emoji ${emoji}`}
+                      onClick={() => set("emoji", emoji)}
+                      className="size-11 rounded-lg border border-terminal-black bg-bg text-xl hover:bg-bg-highlight"
+                    >
+                      {emoji}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
             <label className={LABEL}>
               Nota (opcional)

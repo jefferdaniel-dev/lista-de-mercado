@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { BABY_SAME, emptyMeal, type Meal } from "@/lib/menu";
+import { BABY_SAME, type Meal } from "@/lib/menu";
 
 type Props = {
   meal: Meal;
@@ -10,6 +10,7 @@ type Props = {
   dayName: string;
   weekLabel: string;
   onSave: (meal: Meal) => void;
+  onDelete: () => void;
   onClose: () => void;
 };
 
@@ -18,9 +19,10 @@ const FIELD =
   "rounded-lg border border-terminal-black bg-bg px-3 py-3 text-base text-fg placeholder:text-comment";
 const MAX_DISH = 200;
 
-export default function MealEditor({ meal, mealName, icon, dayName, weekLabel, onSave, onClose }: Props) {
+export default function MealEditor({ meal, mealName, icon, dayName, weekLabel, onSave, onDelete, onClose }: Props) {
   const [adult, setAdult] = useState(meal.adult);
   const [baby, setBaby] = useState(meal.baby);
+  const typedBaby = useRef("");
   const panel = useRef<HTMLDivElement>(null);
   const firstField = useRef<HTMLTextAreaElement>(null);
   const title = `${mealName} · ${dayName}`;
@@ -122,7 +124,14 @@ export default function MealEditor({ meal, mealName, icon, dayName, weekLabel, o
               <input
                 type="checkbox"
                 checked={baby === BABY_SAME}
-                onChange={(e) => setBaby(e.target.checked ? BABY_SAME : "")}
+                onChange={(e) => {
+                  if (e.target.checked) {
+                    if (baby !== BABY_SAME) typedBaby.current = baby;
+                    setBaby(BABY_SAME);
+                  } else {
+                    setBaby(typedBaby.current);
+                  }
+                }}
                 className="size-5 accent-blue"
               />
               El bebé come lo mismo (en puré)
@@ -132,7 +141,7 @@ export default function MealEditor({ meal, mealName, icon, dayName, weekLabel, o
             </p>
             <button
               type="button"
-              onClick={() => onSave(emptyMeal())}
+              onClick={onDelete}
               className="h-11 rounded-lg border border-red font-semibold text-red hover:bg-red/10"
             >
               Borrar esta comida

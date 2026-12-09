@@ -3,16 +3,7 @@ export const SHORT_DAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"] as
 export const MEALS = ["Desayuno", "Onces mañana", "Almuerzo", "Onces tarde", "Cena"] as const;
 export const MEAL_ICONS = ["🌅", "🍎", "🍽️", "☕", "🌙"] as const;
 
-export const WEEKS = [
-  {
-    label: "Semana 1 · Mercado grande",
-    buys: "Se compran los productos Semanal y Quincenal (incluye carnes).",
-  },
-  {
-    label: "Semana 2 · Mercado pequeño",
-    buys: "Se compran solo los productos Semanal (verduras y frescos).",
-  },
-] as const;
+export const WEEKS = [{ label: "Semana 1" }, { label: "Semana 2" }] as const;
 
 export const MEALS_PER_WEEK = DAYS.length * MEALS.length;
 export const BABY_SAME = "Lo mismo, en puré";
