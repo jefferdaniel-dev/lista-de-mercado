@@ -3,7 +3,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject, type KeyboardEvent } from "react";
 import { suggestEmojis } from "@/lib/emoji";
 import { formatCOP, itemTotal } from "@/lib/pricing";
-import { toItem } from "@/lib/storage";
+import { priceHistory, type PriceEntry, type PriceHistory } from "@/lib/priceHistory";
+import { loadHistory, toItem } from "@/lib/storage";
 import {
   CATEGORIES,
   FREQUENCIES,
@@ -12,6 +13,7 @@ import {
   type Frequency,
   type Item,
   type PriceMode,
+  type Purchase,
   type Unit,
 } from "@/lib/types";
 import { CheckCircle, formatAmount } from "./itemParts";
@@ -29,6 +31,7 @@ type Form = {
   name: string;
   emoji: string;
   bought: boolean;
+  paused: boolean;
   amount: string;
   unit: Unit;
   note: string;
@@ -46,7 +49,8 @@ function toForm(item: Item | null): Form {
   return {
     name: item?.name ?? "",
     emoji: item?.emoji ?? "",
-    bought: item?.bought ?? false,
+    bought: (item?.bought ?? false) && !item?.paused,
+    paused: item?.paused ?? false,
     amount: formatAmount(item?.amount ?? 1).replace(/\./g, ""),
     unit: item?.unit ?? "und",
     note: item?.note ?? "",
@@ -83,13 +87,14 @@ function toCandidate(form: Form, id: string): Item {
     id,
     name: form.name.trim(),
     emoji: form.emoji.trim() || "🛒",
-    bought: form.bought,
+    bought: form.bought && !form.paused,
     amount: parseDecimal(form.amount),
     unit: form.unit,
     note: form.note.trim(),
     price: parsePesos(form.price),
     priceMode: form.priceMode,
     discount: discountValue === 0 ? null : { type: form.discountType, value: discountValue },
+    paused: form.paused,
     frequency: form.frequency,
     category: form.category,
   };
@@ -173,6 +178,98 @@ function Segment({
   );
 }
 
+const SHORT_DATE = new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "short", year: "numeric" });
+
+function shortDate(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return SHORT_DATE.format(new Date(y, m - 1, d));
+}
+
+const TREND_LABEL = { up: "Sube", down: "Baja", flat: "Estable" } as const;
+
+function PriceChart({ entries, label }: { entries: PriceEntry[]; label: string }) {
+  const W = 200;
+  const H = 56;
+  const PAD = 6;
+  const prices = entries.map((e) => e.unitPrice);
+  const lo = Math.min(...prices);
+  const span = Math.max(...prices) - lo;
+  const points = entries.map((e, i) => ({
+    x: PAD + (i * (W - 2 * PAD)) / (entries.length - 1),
+    y: span === 0 ? H / 2 : H - PAD - ((e.unitPrice - lo) / span) * (H - 2 * PAD),
+  }));
+  return (
+    <svg
+      role="img"
+      aria-label={label}
+      viewBox={`0 0 ${W} ${H}`}
+      className="h-14 w-full text-blue"
+      preserveAspectRatio="none"
+    >
+      <polyline
+        points={points.map((p) => `${p.x},${p.y}`).join(" ")}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke"
+      />
+      {points.map((p, i) => (
+        <circle key={i} cx={p.x} cy={p.y} r="2.5" fill="currentColor" />
+      ))}
+    </svg>
+  );
+}
+
+function PriceHistorySection({ history, unit }: { history: PriceHistory; unit: string }) {
+  const headingId = useId();
+  const price = (n: number) => `${formatCOP(Math.round(n))} / ${unit}`;
+  const { recent, stats, trend, comparison } = history;
+  const chartLabel = stats
+    ? `Gráfica de precio por ${unit}: mínimo ${price(stats.min.unitPrice)}, máximo ${price(stats.max.unitPrice)}${
+        trend ? `, tendencia: ${TREND_LABEL[trend].toLowerCase()}` : ""
+      }`
+    : "";
+  return (
+    <section
+      aria-labelledby={headingId}
+      className="flex flex-col gap-2 rounded-2xl border border-bg-highlight bg-bg p-3.5 text-sm"
+    >
+      <h3 id={headingId} className="text-base font-bold">
+        Historial de precio
+      </h3>
+      {!stats ? (
+        <p>{`Última compra: ${shortDate(recent[0].date)} · ${price(recent[0].unitPrice)}`}</p>
+      ) : (
+        <>
+          <ul className="flex flex-col gap-1 text-fg-dark">
+            {recent.map((e, i) => (
+              <li key={i} className="flex justify-between gap-2">
+                <span>{shortDate(e.date)}</span>
+                <span className="tabular-nums text-fg">{price(e.unitPrice)}</span>
+              </li>
+            ))}
+          </ul>
+          {trend && <PriceChart entries={history.entries} label={chartLabel} />}
+          <div className="flex flex-col gap-1 border-t border-bg-highlight pt-2">
+            <p className="text-green">{`Mínimo: ${price(stats.min.unitPrice)} · ${shortDate(stats.min.date)}`}</p>
+            <p className="text-red">{`Máximo: ${price(stats.max.unitPrice)} · ${shortDate(stats.max.date)}`}</p>
+            <p>{`Promedio: ${price(stats.average)}`}</p>
+            {trend && <p>{`Tendencia: ${TREND_LABEL[trend]}`}</p>}
+            {comparison && (
+              <p className="font-semibold text-yellow">
+                {comparison.kind === "same"
+                  ? "Igual a tu promedio"
+                  : `${comparison.percent} % más ${comparison.kind === "pricier" ? "caro" : "barato"} que tu promedio`}
+              </p>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 const FOCUSABLE = "button, input, select, textarea, [href], [tabindex]:not([tabindex='-1'])";
 
 export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelete, onClose }: Props) {
@@ -205,6 +302,18 @@ export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelet
       (back ? previous : fallback)?.focus();
     };
   }, [isNew, fallbackFocus]);
+
+  // El detalle solo se monta tras cargar la lista, en el cliente; se lee el historial al abrirlo.
+  const [purchases] = useState<Purchase[]>(() => (item ? loadHistory().purchases : []));
+  const savedTotal = item ? itemTotal(item) : null;
+  const history = item
+    ? priceHistory(
+        purchases,
+        item.id,
+        item.unit,
+        savedTotal === null ? null : savedTotal / item.amount,
+      )
+    : null;
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
@@ -242,8 +351,10 @@ export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelet
       fieldRefs.current[first ?? "name"]?.focus();
       return;
     }
-    // Si no tocó la casilla, gana el valor actual (puede haber cambiado desde otra pestaña).
-    onSave(item && form.bought === initial.bought ? { ...valid, bought: item.bought } : valid);
+    // Si no tocó una casilla, gana el valor actual (puede haber cambiado desde otra pestaña).
+    const paused = item && form.paused === initial.paused ? item.paused : valid.paused;
+    const bought = item && form.bought === initial.bought ? item.bought : valid.bought;
+    onSave({ ...valid, paused, bought: bought && !paused });
   }
 
   const dirty = (Object.keys(form) as (keyof Form)[]).some((k) => form[k] !== initial[k]);
@@ -308,9 +419,10 @@ export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelet
               </span>
             </div>
             <CheckCircle
-              checked={form.bought}
+              checked={form.bought && !form.paused}
               label="Comprado"
               onToggle={() => set("bought", !form.bought)}
+              disabled={form.paused}
             />
           </div>
 
@@ -462,6 +574,8 @@ export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelet
               </div>
             </section>
 
+            {history && <PriceHistorySection history={history} unit={item!.unit} />}
+
             <div className="grid grid-cols-[1fr_5rem] gap-2">
               <div className="flex flex-col gap-1.5">
                 <label className={LABEL}>
@@ -544,6 +658,16 @@ export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelet
                 </select>
               </label>
             </div>
+            <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg border border-fg-dark/60 bg-bg px-3 text-base text-fg">
+              No lo compro por ahora
+              <input
+                type="checkbox"
+                role="switch"
+                checked={form.paused}
+                onChange={(e) => set("paused", e.target.checked)}
+                className="size-5 cursor-pointer accent-blue"
+              />
+            </label>
             {item && (
               <button
                 type="button"

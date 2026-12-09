@@ -93,6 +93,7 @@ function today(): string {
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
+// Los pausados quedan fuera de las cuentas y de las compras.
 function newPurchase(items: Item[]): Purchase {
   const bought = items.filter((i) => i.bought);
   return {
@@ -340,10 +341,12 @@ export default function ShoppingList() {
   const [sameDay, setSameDay] = useState<Purchase[] | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [pausedOpen, setPausedOpen] = useState(false);
   const noticeCount = useRef(0);
   const moreButton = useRef<HTMLButtonElement>(null);
   const saveOrigin = useRef<HTMLElement | null>(null);
   const menuId = useId();
+  const pausedId = useId();
   const filtersButton = useRef<HTMLButtonElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -413,6 +416,8 @@ export default function ShoppingList() {
     saveView(next);
   }
 
+  const active = items.filter((i) => !i.paused);
+
   function toggle(id: string) {
     const target = items.find((i) => i.id === id);
     commit(items.map((i) => (i.id === id ? { ...i, bought: !i.bought } : i)));
@@ -424,10 +429,11 @@ export default function ShoppingList() {
     if (undo) commit(items.map((i) => (i.id === undo.id ? { ...i, bought: false } : i)));
   }
 
-  const clearBought = () => commit(items.map((i) => (i.bought ? { ...i, bought: false } : i)));
+  const clearBought = () =>
+    commit(items.map((i) => (i.bought && !i.paused ? { ...i, bought: false } : i)));
 
   function uncheckAll() {
-    const count = items.filter((i) => i.bought).length;
+    const count = active.filter((i) => i.bought).length;
     if (count === 0 || !window.confirm(`¿Desmarcar ${plural(count, "producto")} comprado${count === 1 ? "" : "s"}?`))
       return;
     clearBought();
@@ -435,7 +441,7 @@ export default function ShoppingList() {
 
   // Safari no enfoca un botón al tocarlo: el origen explícito evita perder el foco.
   function startSavePurchase(origin?: HTMLElement) {
-    if (!items.some((i) => i.bought)) return;
+    if (!active.some((i) => i.bought)) return;
     saveOrigin.current = origin ?? (document.activeElement as HTMLElement | null);
     setImportStatus(null);
     const history = loadHistory();
@@ -462,7 +468,7 @@ export default function ShoppingList() {
   }
 
   function savePurchase(purchases: Purchase[], mode: "replace" | "add") {
-    const purchase = newPurchase(items);
+    const purchase = newPurchase(active);
     const kept = mode === "replace" ? purchases.filter((p) => p.date !== purchase.date) : purchases;
     const removed = purchases.filter((q) => !kept.includes(q));
     if (removed.length > 0 && !backupHistory(removed)) {
@@ -581,9 +587,11 @@ export default function ShoppingList() {
     );
   }
 
-  const visible = filterItems(items, filters);
-  const summary = spendSummary(items);
-  const boughtCount = items.filter((i) => i.bought).length;
+  const filtered = filterItems(items, filters);
+  const visible = filtered.filter((i) => !i.paused);
+  const pausedVisible = filtered.filter((i) => i.paused);
+  const summary = spendSummary(active);
+  const boughtCount = active.filter((i) => i.bought).length;
   const editingItem = editing?.id ? (items.find((i) => i.id === editing.id) ?? null) : null;
   const openNew = () => {
     setUndo(null);
@@ -612,13 +620,13 @@ export default function ShoppingList() {
           </h1>
           {loaded && (
             <p className="hidden text-sm text-fg-dark sm:block">
-              {visible.length} de {items.length} productos visibles · {items.length - boughtCount} por
+              {visible.length} de {active.length} productos visibles · {active.length - boughtCount} por
               comprar
             </p>
           )}
           {loaded && (
             <p className="text-sm text-fg-dark sm:hidden">
-              {formatCOP(summary.spent)} gastado · {formatCOP(summary.pending)} falta · {boughtCount}/{items.length}
+              {formatCOP(summary.spent)} gastado · {formatCOP(summary.pending)} falta · {boughtCount}/{active.length}
             </p>
           )}
         </div>
@@ -808,17 +816,17 @@ export default function ShoppingList() {
                     role="progressbar"
                     aria-label="Productos comprados"
                     aria-valuemin={0}
-                    aria-valuemax={items.length}
+                    aria-valuemax={active.length}
                     aria-valuenow={boughtCount}
                     className="h-2 flex-1 overflow-hidden rounded bg-bg-highlight"
                   >
                     <div
                       className="h-full rounded bg-green"
-                      style={{ width: `${Math.round((boughtCount / items.length) * 100)}%` }}
+                      style={{ width: `${active.length === 0 ? 0 : Math.round((boughtCount / active.length) * 100)}%` }}
                     />
                   </div>
                   <span className="text-sm font-semibold text-green">
-                    {boughtCount}/{items.length}
+                    {boughtCount}/{active.length}
                   </span>
                 </div>
               )}
@@ -832,12 +840,35 @@ export default function ShoppingList() {
 
               {visible.length === 0 ? (
                 <p className="rounded-xl border border-dashed border-fg-dark/60 p-8 text-center text-fg-dark">
-                  No hay productos con estos filtros.
+                  {active.length === 0 ? "Todos los productos están pausados." : "No hay productos con estos filtros."}
                 </p>
               ) : view === "table" ? (
                 <ItemTable items={visible} onToggle={toggle} onOpen={openItem} onDelete={removeFromTable} />
               ) : (
                 <ItemCards items={visible} variant={view} onToggle={toggle} onOpen={openItem} />
+              )}
+
+              {pausedVisible.length > 0 && (
+                <section className="flex flex-col gap-3">
+                  <button
+                    type="button"
+                    aria-expanded={pausedOpen}
+                    aria-controls={pausedId}
+                    onClick={() => setPausedOpen(!pausedOpen)}
+                    className={`${BUTTON} flex items-center justify-between gap-2 text-left font-semibold`}
+                  >
+                    Pausados ({pausedVisible.length})
+                    <span aria-hidden="true">{pausedOpen ? "▴" : "▾"}</span>
+                  </button>
+                  <div id={pausedId} hidden={!pausedOpen} className="opacity-70">
+                    {pausedOpen &&
+                      (view === "table" ? (
+                        <ItemTable paused items={pausedVisible} onToggle={toggle} onOpen={openItem} onDelete={removeFromTable} />
+                      ) : (
+                        <ItemCards paused items={pausedVisible} variant={view} onToggle={toggle} onOpen={openItem} />
+                      ))}
+                  </div>
+                </section>
               )}
             </>
           )}

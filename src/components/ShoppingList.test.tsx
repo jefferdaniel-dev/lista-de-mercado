@@ -23,6 +23,7 @@ const item = (over: Partial<Item>): Item => ({
   price: null,
   priceMode: "unit",
   discount: null,
+  paused: false,
   frequency: "Semanal",
   category: "Nevera",
   ...over,
@@ -34,7 +35,7 @@ const arrozV1 = { id: "a", name: "Arroz", emoji: "🍚", bought: false, quantity
 
 const freqGroup = () => screen.getByRole("group", { name: "Frecuencia" });
 const store = (items: Item[]) =>
-  localStorage.setItem(KEY, JSON.stringify({ version: 2, items }));
+  localStorage.setItem(KEY, JSON.stringify({ version: 3, items }));
 const saved = (): Item[] => JSON.parse(localStorage.getItem(KEY) ?? "null").items;
 const nbsp = (text: string | null | undefined) => text?.replace(/\s/g, " ");
 const summary = (label: string) =>
@@ -769,14 +770,14 @@ describe("descargar JSON", () => {
     expect(result.download).toMatch(/^lista-del-mercado-\d{4}-\d{2}-\d{2}\.json$/);
   });
 
-  it("el archivo trae la lista actual en formato v2", async () => {
+  it("el archivo trae la lista actual en formato v3", async () => {
     store([papa]);
     await mount();
     fireEvent.click(screen.getByRole("checkbox", { name: "Comprado: Papa" }));
     const result = setupDownload();
     fireEvent.click(screen.getByRole("button", { name: "Descargar JSON" }));
     expect(JSON.parse(await result.blob!.text())).toEqual({
-      version: 2,
+      version: 3,
       items: [{ ...papa, bought: true }],
       menu: menuFile(emptyMenu()),
     });

@@ -19,7 +19,7 @@ export function filterItems(items: Item[], filters: Filters): Item[] {
   return items.filter(
     (item) =>
       (!search || normalize(item.name).includes(search)) &&
-      (!filters.hideBought || !item.bought) &&
+      (!filters.hideBought || item.paused || !item.bought) &&
       (!filters.category || item.category === filters.category) &&
       (filters.frequency.length === 0 || filters.frequency.includes(item.frequency)),
   );

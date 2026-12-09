@@ -3,10 +3,10 @@ import { DEFAULT_FILTERS, filterItems } from "./filters";
 import type { Item } from "./types";
 
 const items: Item[] = [
-  { id: "brocoli", name: "Brócoli", emoji: "🥦", bought: false, amount: 1, unit: "und", note: "", price: null, priceMode: "unit", discount: null, frequency: "Semanal", category: "Verduras" },
-  { id: "manzanas", name: "Manzanas", emoji: "🍎", bought: true, amount: 6, unit: "und", note: "", price: null, priceMode: "unit", discount: null, frequency: "Semanal", category: "Frutas" },
-  { id: "pollo", name: "Pollo", emoji: "🍗", bought: false, amount: 2, unit: "kg", note: "", price: null, priceMode: "unit", discount: null, frequency: "Quincenal", category: "Carnes" },
-  { id: "pera", name: "Pera", emoji: "🍐", bought: false, amount: 4, unit: "und", note: "", price: null, priceMode: "unit", discount: null, frequency: "Quincenal", category: "Frutas" },
+  { id: "brocoli", name: "Brócoli", emoji: "🥦", bought: false, amount: 1, unit: "und", note: "", price: null, priceMode: "unit", discount: null, paused: false, frequency: "Semanal", category: "Verduras" },
+  { id: "manzanas", name: "Manzanas", emoji: "🍎", bought: true, amount: 6, unit: "und", note: "", price: null, priceMode: "unit", discount: null, paused: false, frequency: "Semanal", category: "Frutas" },
+  { id: "pollo", name: "Pollo", emoji: "🍗", bought: false, amount: 2, unit: "kg", note: "", price: null, priceMode: "unit", discount: null, paused: false, frequency: "Quincenal", category: "Carnes" },
+  { id: "pera", name: "Pera", emoji: "🍐", bought: false, amount: 4, unit: "und", note: "", price: null, priceMode: "unit", discount: null, paused: false, frequency: "Quincenal", category: "Frutas" },
 ];
 
 describe("filterItems", () => {
@@ -38,6 +38,19 @@ describe("filterItems", () => {
 
   it("sin frecuencias elegidas muestra todos", () => {
     expect(filterItems(items, { ...DEFAULT_FILTERS, frequency: [] })).toHaveLength(4);
+  });
+
+  it("'Ocultar comprados' no oculta un pausado", () => {
+    const paused: Item = { ...items[1], id: "pausada", paused: true };
+    const result = filterItems([...items, paused], { ...DEFAULT_FILTERS, hideBought: true });
+    expect(result.map((i) => i.id)).toEqual(["brocoli", "pollo", "pera", "pausada"]);
+  });
+
+  it("búsqueda, categoría y frecuencia sí filtran un pausado", () => {
+    const paused: Item = { ...items[0], id: "pausado", paused: true };
+    expect(filterItems([paused], { ...DEFAULT_FILTERS, search: "zzz" })).toEqual([]);
+    expect(filterItems([paused], { ...DEFAULT_FILTERS, category: "Frutas" })).toEqual([]);
+    expect(filterItems([paused], { ...DEFAULT_FILTERS, frequency: ["Quincenal"] })).toEqual([]);
   });
 
   it("combina todos los filtros", () => {

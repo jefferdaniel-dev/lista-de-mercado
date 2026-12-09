@@ -141,7 +141,7 @@ describe("exportJson", () => {
   it("includes the items and the saved menu", () => {
     saveMenu(planned);
     expect(JSON.parse(exportJson([]))).toEqual({
-      version: 2,
+      version: 3,
       items: [],
       menu: { version: 1, weeks: planned },
     });

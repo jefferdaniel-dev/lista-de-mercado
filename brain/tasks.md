@@ -3,7 +3,7 @@
 Estados: `pending` · `in_progress` · `blocked` · `done` · `descartada`
 Responsable: **usuario** (requiere su cuenta o datos privados) · **agente** (vía `/hiruzen`).
 
-**Siguiente: T9.** Fase 2 (Firebase) por definir con el usuario.
+**Siguiente: T17 (vistas), pendiente de que el usuario elija.** Fase 2 (Firebase) por definir con el usuario.
 
 ## Fase 1 — MVP local (localStorage)
 
@@ -108,15 +108,16 @@ Criterio de aceptación:
 - Sirve también para T7: después de guardar la compra, el usuario desmarca con este botón.
 - Pruebas: con 2 comprados (uno oculto por filtro) y confirmación aceptada, ambos quedan sin marcar y se conservan sus precios; al cancelar no cambia nada; sin comprados el botón está deshabilitado; ya no existe "Restablecer filtros". `npm run build` pasa.
 
-### T9 · Historial de precio en el detalle del producto — `pending` (planeada; depende de T7)
-Pedido del usuario (2026-12-08): al abrir un producto, ver sus últimas compras y el precio más bajo y más alto, si hay historial.
-Idea (sin construir):
-- Sección "Historial de precio" en el detalle, solo si el producto tiene al menos 1 registro en el historial de T7; con 1 registro muestra solo la última compra.
-- Se compara el **precio unitario efectivo** (por kg o por unidad, ya con descuento), no el total, para que 2 kg y 1 kg sean comparables. Registros con otra unidad no se mezclan.
-- Muestra: últimas 3–5 compras (fecha y precio unitario), mínimo y máximo con su fecha, promedio, y el precio actual frente al promedio ("8 % más caro que tu promedio").
-- Con 3 o más registros: tendencia simple (sube / baja / estable, con umbral de ±5 %) y mini gráfica de línea. Usa la mediana si hay valores atípicos.
-- El producto se identifica por `id` (estable); si se renombra, el historial sigue.
-- Cálculos en una función pura de `src/lib` con pruebas; sin dependencias nuevas.
+### T9 · Historial de precio en el detalle del producto — `done`
+Pedido del usuario (2026-12-08): al abrir un producto, ver sus últimas compras y el precio más bajo y más alto, si hay historial. El usuario eligió la versión completa con mini gráfica.
+Criterio de aceptación:
+- En el detalle de un producto existente, sección "Historial de precio" solo si el producto (por `id`, así sigue aunque se renombre) aparece en al menos una compra guardada con `total` no nulo y la misma unidad que tiene hoy. Registros con otra unidad o sin precio no se mezclan ni se cuentan.
+- Se compara el precio unitario efectivo: `total / amount` (por kg, por und, etc., ya con descuento), mostrado como "$ X / kg".
+- Con 1 registro: solo "Última compra: <fecha> · $ X / <unidad>".
+- Con 2 o más: últimas 5 compras (fecha y precio unitario, más reciente primero), mínimo y máximo con su fecha, promedio; y si el producto tiene precio hoy, "N % más caro/barato que tu promedio" (o "igual a tu promedio" dentro de ±1 %).
+- Con 3 o más: tendencia "Sube / Baja / Estable" comparando la mediana de la mitad reciente con la de la mitad antigua (umbral ±5 %), y una mini gráfica de línea SVG (sin dependencias) con texto alternativo que resume mínimo, máximo y tendencia.
+- Dos compras del mismo producto el mismo día cuentan como registros separados.
+- Cálculos en una función pura en `src/lib/` (p. ej. `priceHistory.ts`) con pruebas: sin historial, otra unidad, sin precio, 1, 2 y 3+ registros, tendencia con umbral, comparación con el precio actual. Pruebas de la sección en el detalle por rol/texto. Tokens del tema; legible a 375 px. `npm run build` pasa.
 
 ### T10 · Emoji sugerido según el nombre — `done`
 Pedido del usuario (2026-12-08): al crear un producto, que el emoji por defecto no estorbe y que se sugieran emojis según el nombre.
@@ -171,6 +172,23 @@ Criterio de aceptación:
 - Contraste: los bordes que hoy usan `border-comment` (campos, botones secundarios, Filtros, ⋯, segmentos, casillas) y el placeholder del buscador llegan a ≥3:1 sobre `bg` y `bg-dark` usando tokens del tema (p. ej. `fg-dark` con opacidad); sin hex sueltos. Se actualizan las pruebas de borde de T12.
 - Pruebas: evento `storage` recarga lista/menú sin escribir; marcar tras un cambio externo conserva ambos cambios; toque fuera del ⋯ no activa lo de debajo; textos del diálogo con 1 y con varias compras; orden de botones; etiqueta y confirmación de Borrar; descarga relee lo guardado. `npm run build` pasa.
 
+### T15 · Pausar productos sin borrarlos — `done`
+Pedido del usuario (2026-12-08): poder deshabilitar un producto que no se va a comprar por un tiempo, sin eliminarlo y sin que haga ruido. Eligió: sección plegada al final y el interruptor solo en el detalle.
+Criterio de aceptación:
+- Campo nuevo `paused: boolean` en `Item`. Sube `ITEMS_VERSION` a 3 y migra v2 (y v1) con `paused: false`, con prueba, respaldo y sin perder datos (D4). El JSON exportado lo incluye; importar archivos v1/v2 sigue funcionando.
+- En el detalle, interruptor "No lo compro por ahora" (`role="switch"` o casilla con label). Pausar un producto comprado lo desmarca.
+- Los pausados no aparecen en la lista principal: van a una sección plegada "Pausados (N)" al final (botón con `aria-expanded`), atenuados, en la vista actual (tabla, tarjetas o modo compra). Tocar uno abre su detalle para reactivarlo.
+- No suman a gastado/falta/total ni al N/M, no cuentan para "Desmarcar todos" ni para "Guardar compra de hoy", y no se pueden marcar como comprados mientras estén pausados.
+- Los filtros (búsqueda, categoría, frecuencia) también se aplican a la sección de pausados; "Ocultar comprados" no la afecta. Sin pausados no se muestra la sección.
+- Pruebas: migración v2→v3, pausar/reactivar desde el detalle, sección plegada, exclusión de totales y de Guardar compra, filtros sobre pausados. `npm run build` pasa.
+
+### T16 · Pausa: datos coherentes entre pestañas y al reactivar — `done`
+Origen: QA de JIRAIYA sobre T15 (2026-12-08); el usuario pidió corregir antes de publicar.
+Criterio de aceptación:
+- Si otra pestaña pausa o reactiva un producto mientras su detalle está abierto aquí, Guardar sin tocar el interruptor conserva el `paused` actual (misma regla que `bought` en T14). Si el usuario tocó el interruptor, gana su valor.
+- Un producto nunca queda pausado y comprado a la vez: `toItem` normaliza `paused: true` a `bought: false` al cargar o importar (con prueba de que no se pierde ningún otro campo), y reactivar un pausado lo deja desmarcado.
+- Pruebas: pausa hecha en otra pestaña con el detalle abierto sobrevive a Guardar; tocar el interruptor gana; v3 con `paused:true, bought:true` carga desmarcado; reactivar deja `bought:false`. `npm run build` pasa.
+
 ### Pendientes menores (anotados al cerrar T7)
 - "Descargar historial" (`/historial`) genera un archivo que "Cargar JSON" no acepta (exige `items`); hoy se restaura con el respaldo general de Mercado. Decidir: aceptar archivos solo con historial o ajustar los mensajes.
 - Ids de producto repetidos dentro de una compra importada (aviso de `key` en React).
@@ -181,6 +199,8 @@ Criterio de aceptación:
 - T14 (contraste fuera de alcance): borde de tarjetas no compradas `border-terminal-black` 1,9:1 (`ItemCards.tsx:35`); texto del pie `text-comment` ≈2,6:1 (`Footer.tsx:5`). El listener `storage` ignora `key === null` (otra pestaña hace `localStorage.clear()`).
 - T14 (DANZO, bajos): releer en `pageshow` con `persisted` (bfcache); carrera teórica recarga/clic (que `commit` relea antes de aplicar, o se resuelve con Firebase); decidir si con `!canSave`/`saveFailed` la recarga externa debe esperar; si otra pestaña elimina el producto con el detalle abierto, Guardar lo vuelve a agregar.
 - T14: falta prueba de que, tras un cambio externo, tocar la casilla de comprado en el detalle hace ganar el valor del usuario.
+- T9: los puntos de la mini gráfica se estiran a óvalos en móvil (`preserveAspectRatio="none"`); falta prueba de que el historial sigue al producto al renombrarlo; no se revisó a 375 px en navegador.
+- T15 (KAKASHI/DANZO, bajos): pausado y comprado (datos importados) queda con opacidad anidada 0,49 y vuelve comprado al reactivar (normalizar en `toItem` o `toForm`); guardar el detalle puede despausar lo que pausó otra pestaña (aplicar a `paused` la regla de `bought` de T14); una pestaña con el código anterior despausa al guardar (recargar pestañas tras desplegar); "Pausados (N)" desaparece si los filtros dejan 0 (¿"0 de 3"?); pruebas con más de una intención en ShoppingList.paused.test.tsx:72-80 y :104-115.
 
 ## Fase 2 — Firebase (pendiente de definir con el usuario)
 - Login (Firebase Auth) y lista por usuario en Firestore; reglas que impidan leer listas ajenas.

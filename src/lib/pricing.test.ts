@@ -13,6 +13,7 @@ const base: Item = {
   price: null,
   priceMode: "unit",
   discount: null,
+  paused: false,
   frequency: "Semanal",
   category: "Verduras",
 };

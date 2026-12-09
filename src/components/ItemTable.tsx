@@ -6,12 +6,13 @@ type Props = {
   onToggle: (id: string) => void;
   onOpen: (id: string) => void;
   onDelete: (id: string) => void;
+  paused?: boolean;
 };
 
 const CELL = "border-b border-bg-highlight px-4 py-2.5";
 const HEAD = "border-b border-bg-highlight px-4 py-3 font-semibold";
 
-export default function ItemTable({ items, onToggle, onOpen, onDelete }: Props) {
+export default function ItemTable({ items, onToggle, onOpen, onDelete, paused = false }: Props) {
   return (
     <div className="relative overflow-x-auto rounded-xl border border-bg-highlight bg-bg-dark">
       <table className="w-full min-w-[860px] border-collapse text-sm">
@@ -51,15 +52,19 @@ export default function ItemTable({ items, onToggle, onOpen, onDelete }: Props) 
                 </button>
               </td>
               <td className={CELL}>
-                <label className="flex size-10 cursor-pointer items-center justify-center">
-                  <input
-                    type="checkbox"
-                    aria-label={`Comprado: ${item.name}`}
-                    checked={item.bought}
-                    onChange={() => onToggle(item.id)}
-                    className="size-5 cursor-pointer accent-green"
-                  />
-                </label>
+                {paused ? (
+                  <span className="text-fg-dark">Pausado</span>
+                ) : (
+                  <label className="flex size-10 cursor-pointer items-center justify-center">
+                    <input
+                      type="checkbox"
+                      aria-label={`Comprado: ${item.name}`}
+                      checked={item.bought}
+                      onChange={() => onToggle(item.id)}
+                      className="size-5 cursor-pointer accent-green"
+                    />
+                  </label>
+                )}
               </td>
               <td className={`${CELL} text-fg-dark`}>{quantityLabel(item)}</td>
               <td className={`${CELL} text-right`}>

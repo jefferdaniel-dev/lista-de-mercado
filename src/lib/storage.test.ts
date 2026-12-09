@@ -27,6 +27,7 @@ const valid: Item = {
   price: null,
   priceMode: "unit",
   discount: null,
+  paused: false,
   frequency: "Semanal",
   category: "Nevera",
 };
@@ -52,6 +53,7 @@ const migrated: Item = {
   price: null,
   priceMode: "unit",
   discount: null,
+  paused: false,
   frequency: "Semanal",
   category: "Nevera",
 };
@@ -76,10 +78,10 @@ describe("items", () => {
     expect(parseItems(seed)).toEqual([]);
   });
 
-  it("guarda con versión 2, devuelve true y recarga devuelve los mismos items", () => {
+  it("guarda con versión 3, devuelve true y recarga devuelve los mismos items", () => {
     const withPrice: Item = { ...valid, price: 4500, discount: { type: "pct", value: 10 } };
     expect(saveItems([withPrice])).toBe(true);
-    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ version: 2, items: [withPrice] });
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ version: 3, items: [withPrice] });
     expect(loadItems()).toEqual({ items: [withPrice], canSave: true });
     expect(backups()).toEqual([]);
   });
@@ -120,7 +122,7 @@ describe("items", () => {
   });
 
   it("version no reconocida rescata y respalda, nunca devuelve el seed", () => {
-    const raw = JSON.stringify({ version: 3, items: [valid] });
+    const raw = JSON.stringify({ version: 4, items: [valid] });
     localStorage.setItem(KEY, raw);
     expect(loadItems().items).toEqual([valid]);
     expect(backups()).toEqual([raw]);
@@ -186,6 +188,67 @@ describe("items", () => {
   });
 });
 
+describe("migración v2 → v3", () => {
+  const { paused: _paused, ...v2Item } = valid;
+  void _paused;
+
+  it("agrega paused: false a cada item, sin perder datos, y respalda el v2 crudo", () => {
+    const withPrice = { ...v2Item, id: "y", price: 4500, bought: true, discount: { type: "pct", value: 10 } };
+    const raw = JSON.stringify({ version: 2, items: [v2Item, withPrice] });
+    localStorage.setItem(KEY, raw);
+    expect(loadItems()).toEqual({
+      items: [valid, { ...withPrice, paused: false }],
+      canSave: true,
+    });
+    expect(backups()).toEqual([raw]);
+    expect(localStorage.getItem(KEY)).toBe(raw);
+  });
+
+  it("guardar tras migrar deja v3 y el v2 original sigue en el backup", () => {
+    const raw = JSON.stringify({ version: 2, items: [v2Item] });
+    localStorage.setItem(KEY, raw);
+    saveItems(loadItems().items);
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ version: 3, items: [valid] });
+    expect(backups()).toEqual([raw]);
+  });
+
+  it("si no se puede respaldar el v2, migra pero canSave es false", () => {
+    localStorage.setItem(KEY, JSON.stringify({ version: 2, items: [v2Item] }));
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota");
+    });
+    expect(loadItems()).toEqual({ items: [valid], canSave: false });
+  });
+
+  it("v1 llega a v3 con paused: false", () => {
+    localStorage.setItem(KEY, JSON.stringify({ version: 1, items: [v1] }));
+    expect(loadItems().items).toEqual([{ ...migrated, paused: false }]);
+  });
+
+  it("un v3 con paused: true se conserva sin respaldo", () => {
+    const paused = { ...valid, paused: true };
+    saveItems([paused]);
+    expect(loadItems()).toEqual({ items: [paused], canSave: true });
+    expect(backups()).toEqual([]);
+  });
+
+  it("un v3 con paused: true y bought: true carga desmarcado y sin perder otros campos", () => {
+    const both = { ...valid, paused: true, bought: true, note: "sin sal", price: 1500 };
+    localStorage.setItem(KEY, JSON.stringify({ version: 3, items: [both] }));
+    expect(loadItems()).toEqual({ items: [{ ...both, bought: false }], canSave: true });
+  });
+
+  it("paused que no es booleano invalida el item", () => {
+    expect(toItem({ ...valid, paused: "si" })).toBeNull();
+  });
+
+  it("parseItems acepta v2 sin paused y v3 con paused", () => {
+    expect(parseItems({ version: 2, items: [v2Item] })).toEqual([valid]);
+    expect(parseItems([v2Item])).toEqual([valid]);
+    expect(parseItems({ version: 3, items: [{ ...valid, paused: true }] })).toEqual([{ ...valid, paused: true }]);
+  });
+});
+
 describe("migración v1 → v2", () => {
   it("convierte cada item con parseQuantity, sin precio, y respalda el v1 crudo", () => {
     const raw = JSON.stringify({
@@ -204,12 +267,12 @@ describe("migración v1 → v2", () => {
     expect(localStorage.getItem(KEY)).toBe(raw);
   });
 
-  it("guardar tras migrar deja v2 y el original sigue en el backup", () => {
+  it("guardar tras migrar deja v3 y el original sigue en el backup", () => {
     const raw = JSON.stringify({ version: 1, items: [v1] });
     localStorage.setItem(KEY, raw);
     const { items } = loadItems();
     saveItems(items);
-    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ version: 2, items: [migrated] });
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ version: 3, items: [migrated] });
     expect(backups()).toEqual([raw]);
     expect(loadItems()).toEqual({ items: [migrated], canSave: true });
   });
@@ -258,7 +321,7 @@ describe("parseItems estricto", () => {
   it("no mezcla versiones en un objeto versionado", () => {
     expect(parseItems({ version: 1, items: [valid] })).toBeNull();
     expect(parseItems({ version: 2, items: [v1] })).toBeNull();
-    expect(parseItems({ version: 3, items: [valid] })).toBeNull();
+    expect(parseItems({ version: 4, items: [valid] })).toBeNull();
   });
 
   it("construye objetos nuevos solo con los campos del modelo", () => {
@@ -273,6 +336,7 @@ describe("parseItems estricto", () => {
       "id",
       "name",
       "note",
+      "paused",
       "price",
       "priceMode",
       "unit",
@@ -430,9 +494,9 @@ describe("vista", () => {
 });
 
 describe("exportar y respaldar", () => {
-  it("itemsToJson usa el mismo formato v2 que se guarda y parseItems lo lee", () => {
+  it("itemsToJson usa el mismo formato v3 que se guarda y parseItems lo lee", () => {
     const json = itemsToJson([valid]);
-    expect(JSON.parse(json)).toEqual({ version: 2, items: [valid] });
+    expect(JSON.parse(json)).toEqual({ version: 3, items: [valid] });
     expect(parseItems(JSON.parse(json))).toEqual([valid]);
   });
 

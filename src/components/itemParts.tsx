@@ -65,11 +65,13 @@ export function CheckCircle({
   checked,
   label,
   onToggle,
+  disabled = false,
   className = "",
 }: {
   checked: boolean;
   label: string;
   onToggle: () => void;
+  disabled?: boolean;
   className?: string;
 }) {
   return (
@@ -77,8 +79,9 @@ export function CheckCircle({
       type="button"
       aria-label={label}
       aria-pressed={checked}
+      disabled={disabled}
       onClick={onToggle}
-      className={`flex size-11 flex-none items-center justify-center rounded-full ${
+      className={`flex size-11 flex-none items-center justify-center rounded-full disabled:cursor-not-allowed disabled:opacity-40 ${
         checked ? "bg-green" : "border-2 border-fg-dark bg-transparent hover:border-green"
       } ${className}`}
     >

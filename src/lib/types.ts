@@ -30,6 +30,7 @@ export type Item = {
   price: number | null;
   priceMode: PriceMode;
   discount: Discount | null;
+  paused: boolean;
   frequency: Frequency;
   category: Category;
 };

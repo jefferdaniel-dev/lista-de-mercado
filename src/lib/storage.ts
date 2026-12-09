@@ -42,7 +42,7 @@ const MAX_PRICE = 100_000_000;
 
 export const MAX_IMPORT_BYTES = 5_000_000;
 
-const ITEMS_VERSION = 2;
+const ITEMS_VERSION = 3;
 const MENU_VERSION = 1;
 const HISTORY_VERSION = 1;
 export const MAX_PURCHASES = 500;
@@ -100,19 +100,23 @@ export function toItem(value: unknown): Item | null {
     isText(value.note, MAX_TEXT) &&
     (value.price === null || (Number.isInteger(value.price) && inRange(value.price, 0, MAX_PRICE))) &&
     (value.priceMode === "unit" || value.priceMode === "total") &&
-    discount !== undefined
+    discount !== undefined &&
+    // Un v2 no tiene `paused`: se lee como no pausado.
+    (value.paused === undefined || typeof value.paused === "boolean")
   ) {
     return {
       id: base.id,
       name: base.name,
       emoji: base.emoji,
-      bought: base.bought,
+      // Pausado y comprado a la vez no es válido: gana la pausa.
+      bought: base.bought && value.paused !== true,
       amount: value.amount,
       unit: value.unit as Unit,
       note: value.note,
       price: value.price as number | null,
       priceMode: value.priceMode,
       discount,
+      paused: value.paused === true,
       frequency: base.frequency,
       category: base.category,
     };
@@ -136,12 +140,13 @@ function fromV1(value: unknown): Item | null {
     price: null,
     priceMode: "unit",
     discount: null,
+    paused: false,
     frequency: base.frequency,
     category: base.category,
   };
 }
 
-// Un objeto con `amount` es v2: si no es válido se rechaza, nunca se lee como v1.
+// Un objeto con `amount` es v2 o v3: si no es válido se rechaza, nunca se lee como v1.
 const anyVersion = (value: unknown): Item | null =>
   isRecord(value) && Object.hasOwn(value, "amount") ? toItem(value) : fromV1(value);
 
@@ -158,10 +163,12 @@ function parseList(data: unknown, convert: (value: unknown) => Item | null): Ite
   return items;
 }
 
-// Estricto (para Cargar JSON): v2 o v1 (migrado), como arreglo o { version, items }.
+// Estricto (para Cargar JSON): v3, v2 o v1 (migrados), como arreglo o { version, items }.
 export function parseItems(data: unknown): Item[] | null {
   if (Array.isArray(data)) return parseList(data, anyVersion);
-  if (isRecord(data) && data.version === ITEMS_VERSION) return parseList(data.items, toItem);
+  if (isRecord(data) && (data.version === ITEMS_VERSION || data.version === 2)) {
+    return parseList(data.items, toItem);
+  }
   if (isRecord(data) && data.version === 1) return parseList(data.items, fromV1);
   return null;
 }
@@ -264,8 +271,8 @@ function backupRaw(raw: string, prefix: string): boolean {
 }
 
 // Con datos guardados nunca se devuelve el seed: se rescatan los items válidos
-// y el texto original se respalda. Un v1 se migra y también se respalda, así la
-// primera escritura en v2 no borra el original. canSave=false si había que
+// y el texto original se respalda. Un v1 o v2 se migra y también se respalda, así la
+// primera escritura en v3 no borra el original. canSave=false si había que
 // respaldar y no se pudo: la UI no debe sobrescribir lo guardado.
 export function loadItems(): { items: Item[]; canSave: boolean } {
   if (typeof window === "undefined") return { items: seedItems(), canSave: true };

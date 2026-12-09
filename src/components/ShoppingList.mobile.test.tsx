@@ -17,6 +17,7 @@ const item = (over: Partial<Item>): Item => ({
   price: null,
   priceMode: "unit",
   discount: null,
+  paused: false,
   frequency: "Semanal",
   category: "Nevera",
   ...over,
@@ -25,7 +26,7 @@ const item = (over: Partial<Item>): Item => ({
 const papa = item({ id: "p", name: "Papa", emoji: "🥔", amount: 2, unit: "kg", price: 3000, category: "Verduras", bought: true });
 const leche = item({ id: "l", name: "Leche", price: 5000, priceMode: "total", frequency: "Quincenal" });
 
-const store = (items: Item[]) => localStorage.setItem(KEY, JSON.stringify({ version: 2, items }));
+const store = (items: Item[]) => localStorage.setItem(KEY, JSON.stringify({ version: 3, items }));
 const nbsp = (text: string | null | undefined) => text?.replace(/\s/g, " ");
 
 async function mount() {

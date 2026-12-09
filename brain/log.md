@@ -151,3 +151,24 @@
 ## 2026-12-08 · T14 · Correcciones de la validación final — done (reintento 1)
 - Archivos: `ShoppingList.tsx` y `MenuPlanner.tsx` (listener `storage` que relee sin escribir; capa bajo el menú ⋯; diálogo de mismo día con texto de lo que se reemplaza y "Agregar otra" principal), `ItemDetail.tsx` (conserva `bought` actual si no se tocó la casilla; bordes `fg-dark/60`, placeholder `fg-dark`), `PurchaseHistory.tsx` (Borrar con productos y gasto; descarga relee), `MealEditor.tsx`, `SectionNav.tsx`, `storage.ts` (`export const KEYS`), pruebas en ShoppingList, ShoppingList.mobile, MenuPlanner y PurchaseHistory.
 - Validación: ROCK LEE PASS (334 pruebas, lint, build), KAKASHI PASS (contraste 3,77:1 sobre bg, 3,85:1 sobre bg-dark), DANZO PASS en el reintento. Bajos anotados en tasks.md.
+
+## 2026-12-08 · T9 · Historial de precio en el detalle — done
+- Archivos: `src/lib/priceHistory.ts` (+test, 20 pruebas), `ItemDetail.tsx` (sección "Historial de precio" con últimas 5, mín/máx, promedio, comparación con el precio actual, tendencia y mini gráfica SVG), `ItemDetail.priceHistory.test.tsx` (10 pruebas).
+- Validación: ROCK LEE PASS (364 pruebas, lint, build), KAKASHI PASS. Menores anotados en tasks.md.
+- El usuario pidió T15 (pausar productos): sección plegada al final, interruptor solo en el detalle.
+
+## 2026-12-08 · T15 · Pausar productos — done
+- Archivos: `types.ts` (`Item.paused`), `storage.ts` (`ITEMS_VERSION=3`, migración v1/v2 con respaldo), `filters.ts`, `ItemDetail.tsx` (interruptor "No lo compro por ahora"), `itemParts.tsx`, `ItemTable.tsx`, `ItemCards.tsx` (prop `paused`), `ShoppingList.tsx` (activos vs pausados, sección plegada "Pausados (N)"), `ShoppingList.paused.test.tsx` (nuevo, 29 pruebas), fixtures con `paused: false`.
+- Validación: ROCK LEE PASS (402 pruebas, lint, build), KAKASHI PASS, DANZO PASS. Bajos anotados en tasks.md. Aviso de ROCK LEE: `act(...)` sin envolver en una prueba de pausados.
+
+## 2026-12-08 · QA de JIRAIYA sobre T9 y T15
+- PASS: 90 de 93 comprobaciones en navegador (build de producción en 127.0.0.1:3107, datos sintéticos). Sin pérdida de datos ni errores de JS. Migraciones v1/v2→v3, JSON, pausados en las tres vistas, totales, filtros, pestañas, historial de precio con 0–6 compras y regresiones en verde.
+- Fallos bajos, ya anotados: reactivar un pausado+comprado vuelve comprado; guardar el detalle en otra pestaña despausa; puntos de la mini gráfica ovalados. Detalle visual: la tabla de Pausados no alinea columnas con la principal.
+
+## 2026-12-08 · T16 · ROCK LEE FAIL descartado por el orquestador
+- ROCK LEE: 406 pruebas, lint y build en verde, sin avisos de act; FAIL por falta de prueba de "tocar el interruptor gana" tras una pausa externa.
+- Orquestador: con un interruptor de dos estados, el valor del usuario tras tocarlo coincide con el que dejó la otra pestaña, así que esa prueba no distingue la regla; la prueba sugerida esperaba `paused:false`, contrario a lo que hace el usuario. Cubren el caso "encender el interruptor y guardar persiste paused: true", "pausar un producto comprado lo desmarca" y "reactivar desde la sección de pausados".
+
+## 2026-12-08 · T16 · Pausa coherente entre pestañas y al reactivar — done
+- Archivos: `ItemDetail.tsx` (`paused` sigue la regla de `bought` de T14; nunca pausado y comprado), `storage.ts` (`toItem` normaliza `paused:true` → `bought:false`), pruebas en `storage.test.ts` y `ShoppingList.paused.test.tsx` (cambios externos en `act`).
+- Validación: ROCK LEE comandos en verde (406 pruebas, lint, build; FAIL de cobertura descartado, ver entrada anterior), DANZO PASS.

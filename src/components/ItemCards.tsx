@@ -6,11 +6,12 @@ type Props = {
   variant: "cards" | "shop";
   onToggle: (id: string) => void;
   onOpen: (id: string) => void;
+  paused?: boolean;
 };
 
 // El botón del nombre se estira (after:inset-0) para que tocar toda la tarjeta abra el detalle;
 // el círculo ✓ queda por encima (z-10) y solo marca o desmarca.
-export default function ItemCards({ items, variant, onToggle, onOpen }: Props) {
+export default function ItemCards({ items, variant, onToggle, onOpen, paused = false }: Props) {
   const shop = variant === "shop";
   return (
     <ul
@@ -60,12 +61,14 @@ export default function ItemCards({ items, variant, onToggle, onOpen }: Props) {
                 {shop && <Tag label={item.category} />}
               </div>
             </div>
-            <CheckCircle
-              checked={item.bought}
-              label={`Comprado: ${item.name}`}
-              onToggle={() => onToggle(item.id)}
-              className="relative z-10"
-            />
+            {!paused && (
+              <CheckCircle
+                checked={item.bought}
+                label={`Comprado: ${item.name}`}
+                onToggle={() => onToggle(item.id)}
+                className="relative z-10"
+              />
+            )}
           </div>
           {!shop && (
             <div className="flex w-full items-center justify-between gap-2">
