@@ -17,7 +17,7 @@ Fases futuras (no se construyen antes de su tarea): Firebase (Auth + Firestore, 
 
 ## Flujo de trabajo (orquestador + subagentes)
 - Trabajo guiado por `brain/tasks.md`. Una tarea a la vez, vía `/hiruzen` (orquestador).
-- HIRUZEN delega: PICCOLO implementa; ROCK LEE corre pruebas y build; SHIKAMARU vigila el alcance; FURY la seguridad; KAKASHI las buenas prácticas de front; JUEZ diagnostica un FAIL antes de reintentar; INO hace auditorías de UX/UI en el navegador, solo cuando el usuario las pide.
+- HIRUZEN delega: YAMATO implementa; ROCK LEE corre pruebas y build; SHIKAMARU vigila el alcance; DANZO la seguridad; KAKASHI las buenas prácticas de front; TSUNADE diagnostica un FAIL antes de reintentar. Bajo pedido del usuario: INO audita la UX/UI y JIRAIYA hace QA funcional, ambos en el navegador.
 - Antes de escribir el criterio de una tarea nueva, confirmar con el usuario el comportamiento esperado en sus propias palabras; si admite dos lecturas, preguntar.
 - Leer `brain/decisions.md` y las últimas entradas de `brain/log.md` antes de empezar.
 - Prueba primero (falla), luego el código mínimo que la hace pasar.
@@ -25,7 +25,7 @@ Fases futuras (no se construyen antes de su tarea): Firebase (Auth + Firestore, 
 - Al terminar: actualizar estado en `brain/tasks.md` y agregar entrada en `brain/log.md`.
 
 ## Validación proporcional
-- Ronda completa (ROCK LEE, SHIKAMARU, FURY, KAKASHI) si el cambio toca autenticación, Firebase, variables de entorno, despliegue o permisos de `.claude/`.
+- Ronda completa (ROCK LEE, SHIKAMARU, DANZO, KAKASHI) si el cambio toca autenticación, Firebase, variables de entorno, despliegue o permisos de `.claude/`.
 - En los demás cambios con código: ROCK LEE y uno más según el riesgo (KAKASHI para UI, SHIKAMARU para alcance). Solo documentación: SHIKAMARU o KAKASHI.
 - En un reintento repite quien dio FAIL y ROCK LEE si cambió algo que se ejecuta.
 - El orquestador compara cada informe con el diff y la salida real; no repite pruebas que ya corrió un validador salvo que algo no cuadre.

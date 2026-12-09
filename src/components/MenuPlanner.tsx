@@ -16,7 +16,7 @@ import {
   type Meal,
   type Menu,
 } from "@/lib/menu";
-import { loadMenu, saveMenu } from "@/lib/storage";
+import { KEYS, loadMenu, loadMenuWeek, saveMenu, saveMenuWeek } from "@/lib/storage";
 import MealEditor from "./MealEditor";
 import SectionNav from "./SectionNav";
 import UndoToast from "./UndoToast";
@@ -25,7 +25,7 @@ const SEGMENT = "rounded-lg px-3 text-sm font-semibold";
 
 function Dish({ meal, large }: { meal: Meal; large?: boolean }) {
   if (!isPlanned(meal)) {
-    return <span className={`${large ? "text-[15px]" : "text-sm"} text-comment`}>+ Planear</span>;
+    return <span className={`${large ? "text-[15px]" : "text-sm"} text-fg-dark`}>+ Planear</span>;
   }
   return (
     <>
@@ -50,17 +50,36 @@ export default function MenuPlanner() {
 
   // localStorage solo existe en el navegador: se lee tras montar y nada se escribe antes.
   useEffect(() => {
-    const stored = loadMenu();
+    const readMenu = () => {
+      const stored = loadMenu();
+      setMenu(stored.menu);
+      setCanSave(stored.canSave);
+    };
     /* eslint-disable react-hooks/set-state-in-effect -- sincroniza con localStorage tras montar */
-    setMenu(stored.menu);
-    setCanSave(stored.canSave);
+    readMenu();
+    setWeek(loadMenuWeek());
+    // Lunes = 0 … domingo = 6; getDay() da domingo = 0.
+    setDay((new Date().getDay() + 6) % 7);
     setLoaded(true);
     /* eslint-enable react-hooks/set-state-in-effect */
+
+    // Otra pestaña guardó: se relee para no pisar su cambio con el siguiente guardado de esta.
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === KEYS.menu) readMenu();
+      else if (e.key === KEYS.menuWeek) setWeek(loadMenuWeek());
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }, []);
 
   function write(next: Menu) {
     setMenu(next);
     if (canSave) setSaveFailed(!saveMenu(next));
+  }
+
+  function changeWeek(next: number) {
+    setWeek(next);
+    saveMenuWeek(next);
   }
 
   function saveMeal(value: Meal) {
@@ -120,14 +139,14 @@ export default function MenuPlanner() {
           <div
             role="group"
             aria-label="Semana"
-            className="grid w-full grid-cols-2 gap-1 rounded-xl border border-terminal-black p-1 md:w-fit"
+            className="grid w-full grid-cols-2 gap-1 rounded-xl border border-fg-dark/60 p-1 md:w-fit"
           >
             {WEEKS.map((w, i) => (
               <button
                 key={w.label}
                 type="button"
                 aria-pressed={week === i}
-                onClick={() => setWeek(i)}
+                onClick={() => changeWeek(i)}
                 className={`${SEGMENT} min-h-11 py-1 md:px-5 ${
                   week === i ? "bg-blue text-bg-dark" : "text-fg-dark hover:text-fg"
                 }`}
@@ -165,10 +184,10 @@ export default function MenuPlanner() {
                           <button
                             type="button"
                             onClick={(e) => open(e, d, m)}
-                            className={`flex min-h-20 w-full flex-col items-start gap-1 rounded-lg border p-2 text-left hover:border-comment hover:bg-bg-highlight ${
+                            className={`flex min-h-20 w-full flex-col items-start gap-1 rounded-lg border p-2 text-left hover:border-fg-dark hover:bg-bg-highlight ${
                               isPlanned(meal)
-                                ? "border-terminal-black bg-bg-dark"
-                                : "border-dashed border-comment"
+                                ? "border-fg-dark/60 bg-bg-dark"
+                                : "border-dashed border-fg-dark/60"
                             }`}
                           >
                             <span className="sr-only">
@@ -197,7 +216,7 @@ export default function MenuPlanner() {
                   className={`flex min-h-12 flex-col items-center justify-center rounded-lg border text-xs font-semibold ${
                     day === d
                       ? "border-blue bg-blue text-bg-dark"
-                      : "border-terminal-black text-fg-dark"
+                      : "border-fg-dark/60 text-fg-dark"
                   }`}
                 >
                   <span>{SHORT_DAYS[d]}</span>
@@ -217,7 +236,7 @@ export default function MenuPlanner() {
                   type="button"
                   onClick={(e) => open(e, day, m)}
                   className={`flex min-h-16 w-full items-center gap-3 rounded-xl border p-3 text-left ${
-                    isPlanned(meal) ? "border-terminal-black bg-bg-dark" : "border-dashed border-comment"
+                    isPlanned(meal) ? "border-fg-dark/60 bg-bg-dark" : "border-dashed border-fg-dark/60"
                   }`}
                 >
                   <span aria-hidden="true" className="text-2xl leading-none">

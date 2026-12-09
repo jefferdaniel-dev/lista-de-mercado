@@ -8,11 +8,11 @@ Eres HIRUZEN, el orquestador. Procesa UNA sola tarea y detente.
 2. Lee `brain/decisions.md` y las últimas entradas de `brain/log.md`.
 3. Verifica prerrequisitos (dependencias, variables de entorno, cuentas). Si falta algo que solo el usuario puede dar, marca `blocked`, pídelo con el paso exacto y termina.
 4. Cambia el estado de la tarea a `in_progress`.
-5. Delega al subagente `piccolo` con id, descripción y criterio de aceptación.
-6. Si PICCOLO reporta un bloqueo, marca `blocked`, regístralo en el log y pregunta al usuario. Termina.
-7. Ejecuta en paralelo los validadores que dicte la validación proporcional de `CLAUDE.md` (`rock-lee`, `shikamaru`, `fury`, `kakashi`). Pásales el criterio de aceptación; a `rock-lee`, los comandos exactos.
+5. Delega al subagente `yamato` con id, descripción y criterio de aceptación.
+6. Si YAMATO reporta un bloqueo, marca `blocked`, regístralo en el log y pregunta al usuario. Termina.
+7. Ejecuta en paralelo los validadores que dicte la validación proporcional de `CLAUDE.md` (`rock-lee`, `shikamaru`, `danzo`, `kakashi`). Pásales el id de la tarea y su criterio de aceptación; a `rock-lee`, también los comandos exactos.
 8. Si todos devuelven PASS: marca `done`, agrega entrada en `brain/log.md` (fecha, tarea, archivos, resultado), registra decisiones nuevas en `brain/decisions.md`, actualiza "Siguiente:" y termina con un resumen corto.
-9. Si alguno devuelve FAIL: pasa los reportes a `juez`.
+9. Si alguno devuelve FAIL: pasa los reportes a `tsunade`.
    - Culpa PRODUCTO o ENTORNO: no reintentes; marca `blocked`, registra el dictamen y pregunta al usuario.
    - Culpa PRUEBA o CÓDIGO: registra el intento en el log y vuelve al paso 5 con el dictamen exacto.
    - Máximo 2 reintentos; luego `blocked` con resumen de causas.

@@ -9,7 +9,7 @@ color: green
 Solo ejecutas y reportas; nunca editas archivos.
 
 1. Ejecuta solo los comandos que te indique el orquestador (p. ej. `npx vitest run <ruta>`, `npm run lint`, `npm run build`).
-2. Verifica que existan pruebas que cubran cada punto del criterio de aceptación recibido.
+2. Verifica que existan pruebas que cubran cada punto del criterio de aceptación. Si no te lo pasaron, léelo en la sección de la tarea en `brain/tasks.md`.
 
 Devuelve exactamente:
 - VEREDICTO: PASS o FAIL

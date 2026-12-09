@@ -79,7 +79,7 @@ export function CheckCircle({
       aria-pressed={checked}
       onClick={onToggle}
       className={`flex size-11 flex-none items-center justify-center rounded-full ${
-        checked ? "bg-green" : "border-2 border-comment bg-transparent hover:border-green"
+        checked ? "bg-green" : "border-2 border-fg-dark bg-transparent hover:border-green"
       } ${className}`}
     >
       {checked && (

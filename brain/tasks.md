@@ -3,7 +3,7 @@
 Estados: `pending` · `in_progress` · `blocked` · `done` · `descartada`
 Responsable: **usuario** (requiere su cuenta o datos privados) · **agente** (vía `/hiruzen`).
 
-**Siguiente: T7.** Fase 2 (Firebase) por definir con el usuario.
+**Siguiente: T9.** Fase 2 (Firebase) por definir con el usuario.
 
 ## Fase 1 — MVP local (localStorage)
 
@@ -77,7 +77,15 @@ Pedido del usuario (2026-12-08). Criterio de aceptación:
 - **Frecuencia de selección múltiple en los filtros:** el filtro de frecuencia pasa a un grupo de opciones (Semanal, Quincenal, Ocasional) donde se pueden marcar varias; sin ninguna marcada se ven todas. "Restablecer filtros" las desmarca. `Filters.frequency` pasa a `Frequency[]`; `filterItems` muestra los productos cuya frecuencia esté en la selección. Los filtros guardados con el formato anterior (texto) se convierten al cargar ("" → [], "Semanal" → ["Semanal"]); valores inválidos se descartan. Controles accesibles (casillas con label o botones con aria-pressed, ≥ 40 px) y compactos en móvil.
 - Pruebas: pie visible con sus enlaces en ambas páginas; el menú no muestra "Mercado grande" ni la franja; marcar Semanal y Quincenal deja ver ambos y oculta Ocasional; restablecer las desmarca; filtros guardados en formato anterior se convierten. `npm run build` pasa.
 
-### T7 · Historial de compras — `pending` (planeada, sin construir)
+### T7 · Historial de compras — `done`
+Criterio de aceptación (respuestas del usuario del 2026-12-08):
+- Botón "Guardar compra de hoy" en Mercado; deshabilitado si no hay comprados. Guarda `{ id, date: "AAAA-MM-DD", items: [{ id, name, emoji, category, amount, unit, price, priceMode, discount, total }], spent }` con los productos marcados como comprados.
+- Si ya hay una compra con la fecha de hoy, pregunta "Ya guardaste una compra hoy. ¿Reemplazarla o agregar otra?" con las opciones Reemplazar / Agregar otra / Cancelar.
+- Tras guardar, pregunta "Compra guardada. ¿Desmarcar los N comprados para el próximo mercado?"; Sí desmarca todos (como D17, sin otra confirmación), No los deja.
+- Página nueva `/historial` y tercera pestaña "Historial" en la navegación: lista de compras de la más reciente a la más antigua (fecha, número de productos, gasto); cada una se despliega con sus productos y precios. Estado vacío explicando cómo guardar una compra.
+- Borrar una compra: confirmación "¿Borrar la compra del <fecha>?" y respaldo previo (D4). "Descargar historial" baja un JSON con todas.
+- Persistencia en `storage.ts`: clave `lista-mercado:history` con versión, validación de forma (registros inválidos se descartan sin romper) y respaldo antes de sobrescribir datos dañados. El respaldo general de "Descargar JSON"/"Cargar JSON" incluye el historial como campo opcional (D14), compatible con archivos sin historial.
+- Sin dependencias nuevas. Pruebas: guardar, mismo día (reemplazar/agregar/cancelar), desmarcar tras guardar (sí/no), lista y detalle en /historial, borrar con confirmación, descargar historial, datos dañados, JSON general con y sin historial. `npm run build` pasa.
 Pedido del usuario (2026-12-08): guardar lo que se compró cada día con su precio, para ver después la variación de precios.
 Idea a confirmar con el usuario antes de escribir el criterio:
 - Botón "Guardar compra de hoy" (página Mercado) que toma los productos marcados como comprados y guarda un registro: `{ date: "AAAA-MM-DD", items: [{ id, name, category, amount, unit, price, priceMode, discount, total }], spent }`.
@@ -133,6 +141,46 @@ Criterio de aceptación:
 - **Descartar cambios en el detalle:** si el formulario del producto cambió y se cierra con Escape, la flecha de volver o tocando el fondo, se pregunta "¿Descartar los cambios?"; al cancelar, el detalle sigue abierto con lo escrito. Sin cambios, cierra sin preguntar. Guardar no pregunta.
 - **Plato del bebé:** en el editor de comida, marcar "El bebé come lo mismo" y luego desmarcarlo devuelve el plato del bebé que estaba escrito antes.
 - Pruebas (Testing Library, sin setTimeout como espera; usar timers falsos de Vitest para la duración): aviso y deshacer al marcar con el filtro; sin aviso sin filtro; deshacer al borrar comida; descartar pregunta solo con cambios y cancelar conserva lo escrito; el plato del bebé vuelve. `npm run build` pasa.
+
+### T12 · Paquete C de UX: pulido — `done`
+Origen: auditoría de INO del 2026-12-08; el usuario eligió los paquetes B y C.
+Criterio de aceptación:
+- **Contraste:** el texto "+ Planear" del menú y el borde del círculo ✓ sin marcar usan `fg-dark` (≥4,5:1 sobre el fondo); los bordes de campos de formulario usan `comment` (≥3:1) en lugar de `terminal-black`. Solo tokens existentes.
+- **Errores junto al campo:** en el detalle del producto, cada error de validación se muestra debajo del campo que lo causa, el campo recibe `aria-invalid="true"` y `aria-describedby` al mensaje, y al intentar guardar el foco va al primer campo con error.
+- **Menú abre en hoy:** en móvil, `/menu` abre en el día de la semana actual (lunes a domingo según el reloj del dispositivo) y en la última semana elegida, que se recuerda en `localStorage` (clave propia en `storage.ts`, valor inválido → Semana 1).
+- **Señal al descargar:** tras "Descargar JSON" aparece el mensaje de estado "Respaldo descargado: N productos y menú" con el mismo estilo que el de la carga.
+- Pruebas para cada punto (contraste por clases de token donde no se pueda medir). `npm run build` pasa.
+
+### T13 · Paquete B de UX: la lista a la vista en el celular (diseño B1) — `done`
+Origen: auditoría de INO; el usuario eligió la versión B1 del canvas (artboard `MobileB1`). Solo cambia por debajo de 640 px (`sm`); el escritorio queda igual.
+Criterio de aceptación:
+- Encabezado compacto: título "Lista del mercado" y debajo una sola línea "$ X gastado · $ Y falta · N/M"; a la derecha un botón "⋯" (`aria-label="Más acciones"`, `aria-expanded`) que abre un menú con Guardar compra de hoy, Descargar JSON, Cargar JSON y Desmarcar todos (mismas confirmaciones que hoy). El menú se cierra con Escape, al tocar fuera o al elegir una opción.
+- Fila con el buscador y un botón "Filtros · N" (N = filtros activos: categoría, cada frecuencia marcada y Ocultar comprados; la búsqueda no cuenta). Abre un panel desde abajo (`role="dialog"`, título "Filtros y vista", foco atrapado, Escape y "Listo" lo cierran y devuelven el foco) con Categoría, Frecuencia, Ocultar comprados y el selector de vista. Los cambios se aplican al instante, como hoy.
+- Las tarjetas de resumen grandes y la fila de filtros completa no se muestran en móvil; el primer producto queda visible sin desplazarse a 375×812 con la lista de ejemplo.
+- Botón flotante "+ Agregar" abajo a la derecha (≥44 px), que no tape el aviso de Deshacer (T11) ni el último producto (espacio al final de la lista).
+- Desde 640 px todo se ve como hoy. Tokens del tema, foco visible, áreas táctiles ≥40 px.
+- Pruebas: el menú ⋯ abre/cierra y sus acciones funcionan; el contador de filtros; el panel aplica filtros, atrapa el foco y lo devuelve; el botón flotante abre el alta. `npm run build` pasa.
+
+### T14 · Correcciones de la validación final (INO + JIRAIYA) — `done`
+Origen: QA de JIRAIYA y auditoría de INO tras T7/T12/T13 (2026-12-08).
+Criterio de aceptación:
+- Pestañas: Mercado y Menú escuchan el evento `storage`; cuando otra pestaña guarda la lista, los filtros/vista o el menú, la pestaña abierta recarga ese estado desde `storage.ts` antes de su siguiente cambio, sin escribir nada al recibirlo. Marcar en una pestaña vieja ya no borra lo marcado en otra (D4).
+- Menú ⋯ (móvil): tocar fuera solo cierra el menú; el toque no marca, no abre el detalle ni activa nada de lo que está debajo (capa transparente bajo el menú, como el panel de filtros).
+- Diálogo de mismo día: "Agregar otra" es el botón principal y "Reemplazar" secundario. El texto dice qué se reemplaza: con una compra hoy, "La compra de hoy (N productos, $ X) se reemplazará por esta."; con varias, "Las K compras de hoy se reemplazarán por esta.". El foco inicial sigue en Cancelar.
+- Historial: el `aria-label` de Borrar y la confirmación incluyen productos y gasto: "¿Borrar la compra del <fecha> (N productos, $ X)?". "Descargar historial" relee lo guardado (`loadHistory`) en vez del estado de la página.
+- Contraste: los bordes que hoy usan `border-comment` (campos, botones secundarios, Filtros, ⋯, segmentos, casillas) y el placeholder del buscador llegan a ≥3:1 sobre `bg` y `bg-dark` usando tokens del tema (p. ej. `fg-dark` con opacidad); sin hex sueltos. Se actualizan las pruebas de borde de T12.
+- Pruebas: evento `storage` recarga lista/menú sin escribir; marcar tras un cambio externo conserva ambos cambios; toque fuera del ⋯ no activa lo de debajo; textos del diálogo con 1 y con varias compras; orden de botones; etiqueta y confirmación de Borrar; descarga relee lo guardado. `npm run build` pasa.
+
+### Pendientes menores (anotados al cerrar T7)
+- "Descargar historial" (`/historial`) genera un archivo que "Cargar JSON" no acepta (exige `items`); hoy se restaura con el respaldo general de Mercado. Decidir: aceptar archivos solo con historial o ajustar los mensajes.
+- Ids de producto repetidos dentro de una compra importada (aviso de `key` en React).
+- Unificar `plural`/`BUTTON` (ShoppingList y PurchaseHistory) cuando aparezca un tercer uso.
+- T13: el panel "Filtros y vista" queda abierto si se pasa a ≥640 px; fondo sin `inert`. Faltan pruebas de cerrar el panel tocando el fondo y de la línea de resumen con lista vacía.
+- T13: `aria-controls` del menú ⋯ apunta a un id inexistente mientras está cerrado. En tarjetas, el botón del nombre mide 24 px de alto (venía de antes).
+- INO (validación final): aviso "<producto> agregado" al agregar en móvil; el flotante tapa el ✓ de la fila inferior al desplazar (¿solo "+" de 56 px o centrado?); títulos de grupo visibles en el panel de filtros; marcar "hoy" en el menú; "Filtros" sin "· 0"; mensaje de estado que no se borra; "Respaldo descargado" no menciona el historial; foco perdido tras Deshacer, tras Desmarcar todos en escritorio y al cerrar el panel tocando el fondo.
+- T14 (contraste fuera de alcance): borde de tarjetas no compradas `border-terminal-black` 1,9:1 (`ItemCards.tsx:35`); texto del pie `text-comment` ≈2,6:1 (`Footer.tsx:5`). El listener `storage` ignora `key === null` (otra pestaña hace `localStorage.clear()`).
+- T14 (DANZO, bajos): releer en `pageshow` con `persisted` (bfcache); carrera teórica recarga/clic (que `commit` relea antes de aplicar, o se resuelve con Firebase); decidir si con `!canSave`/`saveFailed` la recarga externa debe esperar; si otra pestaña elimina el producto con el detalle abierto, Guardar lo vuelve a agregar.
+- T14: falta prueba de que, tras un cambio externo, tocar la casilla de comprado en el detalle hace ganar el valor del usuario.
 
 ## Fase 2 — Firebase (pendiente de definir con el usuario)
 - Login (Firebase Auth) y lista por usuario en Firestore; reglas que impidan leer listas ajenas.

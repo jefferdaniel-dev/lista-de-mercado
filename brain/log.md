@@ -108,3 +108,46 @@
 - Validación: SHIKAMARU PASS. FURY FAIL (descargas a la carpeta del usuario, posibles instalaciones de paquetes, cierre de Edge por nombre, Grep sobre `private/`, rutas de Write) → corregido en el texto del agente → FURY PASS. Ajuste final: Read permitido también en su carpeta temporal (para ver sus capturas).
 - Pendiente para el usuario: agregar `deny` de `Read/Grep(./private/**)` en `.claude/settings.json`.
 - 2026-12-08: con aprobación del usuario, `.claude/settings.json` agrega `deny` `Read(./private/**)` (cubre también Grep y Glob).
+
+## 2026-12-08 · Agentes de Naruto — done
+- PICCOLO → YAMATO, FURY → DANZO, JUEZ → TSUNADE (agrega CULPA PRODUCTO); ROCK LEE lee el criterio de `brain/tasks.md` si no se lo pasan; HIRUZEN pasa el id de la tarea a los validadores. Nuevo `.claude/agents/jiraiya.md` (QA funcional bajo pedido). CLAUDE.md, README y D19 actualizados; nota en D2.
+- Validación: SHIKAMARU PASS; revisión de seguridad PASS (riesgo residual aceptado: Bash/Write de INO y JIRAIYA solo acotados por instrucciones, como en D18). Los nombres nuevos se activan al recargar la sesión.
+- T7: criterio escrito con las respuestas del usuario (página /historial, preguntar el mismo día, ofrecer desmarcar al guardar).
+
+## 2026-12-08 · T12 · Paquete C de UX — intento 1 FAIL
+- ROCK LEE FAIL por cobertura (vitest 237, lint y build PASS; faltaba prueba de bordes `comment` en campos). KAKASHI FAIL: reformateo ajeno a la tarea en `ItemDetail.tsx` (el repo no tiene prettier). TSUNADE: CÓDIGO; el aviso LF→CRLF es del entorno (autocrlf), sin cambio. Reintento 1: revertir solo el formato y agregar la prueba de bordes.
+
+## 2026-12-08 · T12 · Paquete C de UX — done (reintento 1)
+- Archivos: `ItemDetail.tsx` (errores por campo con `aria-invalid`/`aria-describedby` y foco al primero; bordes `comment`), `MenuPlanner.tsx` (abre en el día de hoy y recuerda la semana; "+ Planear" en `fg-dark`), `itemParts.tsx` (círculo ✓ `fg-dark`), `MealEditor.tsx`, `ShoppingList.tsx` ("Respaldo descargado: N productos y menú"), `SectionNav.tsx`, `storage.ts` (`loadMenuWeek`/`saveMenuWeek`, clave `lista-mercado:menu-week`), pruebas en `ShoppingList.test.tsx`, `MenuPlanner.test.tsx`, `storage.menu.test.ts` e `itemParts.test.tsx` (nuevo).
+- Validación: ROCK LEE PASS (116 pruebas de los dos archivos, lint, build; suite completa 237 en el intento 1); KAKASHI PASS.
+- Paquete B: tres versiones en el canvas (B1 filtros plegados, B2 chips y barra abajo, B3 navegación abajo), pendiente de que el usuario elija.
+
+## 2026-12-08 · T7 · Historial de compras — intento 1 FAIL
+- ROCK LEE PASS (284 pruebas, lint, build). KAKASHI FAIL (trampa de foco sin prueba, foco perdido tras desmarcar, foco inicial en "Reemplazar"). DANZO FAIL (borrar sobre estado viejo puede perder compras de otra pestaña; respaldo general >1 MB no se puede recargar; tope de `spent` incoherente; `MAX_PURCHASES` no se aplica al guardar).
+- TSUNADE: CULPA CÓDIGO/PRUEBA. Anotado para después: unificar `plural`/`BUTTON` (tercer uso) e ids repetidos dentro de una compra importada.
+
+## 2026-12-08 · T7 · Historial de compras — done (reintento 1)
+- Archivos: `src/app/historial/page.tsx`, `PurchaseHistory.tsx` (+test), `ShoppingList.tsx` (Guardar compra de hoy, diálogo de mismo día con foco inicial en Cancelar, confirm de desmarcar con singular, foco al h1), `SectionNav.tsx` (pestaña Historial), `storage.ts` (`lista-mercado:history` v1, respaldos solo de lo quitado, relectura antes de borrar/reemplazar, `MAX_PURCHASES=500` al guardar, `MAX_IMPORT_BYTES=5_000_000`, tope de `spent` coherente, historial opcional en el JSON general), `types.ts`, pruebas en `storage.history.test.ts` (nuevo), `storage.test.ts`, `ShoppingList.test.tsx`.
+- Validación: ROCK LEE PASS (294 pruebas, lint, build con /historial), KAKASHI PASS, DANZO PASS.
+- Pendientes menores anotados en tasks.md (re-importar "Descargar historial", ids repetidos, `plural` duplicado).
+
+## 2026-12-08 · T13 · Paquete B (B1) — intento 1 FAIL
+- ROCK LEE: comandos en verde (312 pruebas, lint, build); FAIL por puntos visuales sin prueba (TSUNADE: ENTORNO, se verifican en navegador). KAKASHI FAIL: role=menu sin teclado de menú, foco con matchMedia en chooseSameDay, "+" leído en el flotante, URL sin restaurar en pruebas.
+- TSUNADE: CÓDIGO/PRUEBA; además `pb-24` deja que el flotante tape la última tarjeta con Deshacer visible → `pb-40`. Anotados menores en tasks.md.
+
+## 2026-12-08 · T13 · Paquete B de UX (diseño B1) — done (reintento 1)
+- Archivos: `ShoppingList.tsx` (resumen en una línea, menú ⋯ como disclosure, botón "Filtros · N" con panel inferior "Filtros y vista", `FilterControls`, botón flotante "+ Agregar", `pb-40`, foco tras el diálogo de mismo día por ref), `ShoppingList.mobile.test.tsx` (nuevo).
+- Validación: ROCK LEE PASS (317 pruebas, lint, build); KAKASHI PASS. Navegador (build de producción en 127.0.0.1:3107, datos sintéticos aislados, borrados al final): a 375×812 el primer producto se ve sin desplazar; con Deshacer visible el aviso ocupa 738–796 px y el flotante 668–716 px, sin tapar la última tarjeta (termina en 603); a 1280 px el escritorio queda igual.
+
+## 2026-12-08 · Validación final INO + JIRAIYA (tras T7, T12, T13)
+- JIRAIYA FAIL: pestaña vieja de Mercado pisa cambios de otra (alta, D4); toque fuera del ⋯ activa lo de debajo (media); "Reemplazar" quita todas las compras del día; "Descargar historial" usa estado viejo. Resto de T6–T13 en verde en el navegador (datos dañados, migraciones, JSON, móvil, regresiones).
+- INO: además, "Reemplazar" como acción principal sin decir qué se pierde; compras del mismo día indistinguibles al borrar; bordes `comment` 2,76:1 (< 3:1 pedido en T12). Menores anotados en tasks.md.
+- El usuario aprobó T14 con ese alcance.
+
+## 2026-12-08 · T14 · intento 1 FAIL
+- ROCK LEE PASS (332 pruebas, lint, build), KAKASHI PASS. DANZO FAIL (media): el detalle abierto guarda `bought` viejo si otra pestaña marcó el producto.
+- TSUNADE: CÓDIGO; conservar `bought` actual si el usuario no tocó la casilla, con prueba; prueba extra con JSON dañado (no escribe `KEYS.items`, sí respaldo). Bajos anotados en tasks.md.
+
+## 2026-12-08 · T14 · Correcciones de la validación final — done (reintento 1)
+- Archivos: `ShoppingList.tsx` y `MenuPlanner.tsx` (listener `storage` que relee sin escribir; capa bajo el menú ⋯; diálogo de mismo día con texto de lo que se reemplaza y "Agregar otra" principal), `ItemDetail.tsx` (conserva `bought` actual si no se tocó la casilla; bordes `fg-dark/60`, placeholder `fg-dark`), `PurchaseHistory.tsx` (Borrar con productos y gasto; descarga relee), `MealEditor.tsx`, `SectionNav.tsx`, `storage.ts` (`export const KEYS`), pruebas en ShoppingList, ShoppingList.mobile, MenuPlanner y PurchaseHistory.
+- Validación: ROCK LEE PASS (334 pruebas, lint, build), KAKASHI PASS (contraste 3,77:1 sobre bg, 3,85:1 sobre bg-dark), DANZO PASS en el reintento. Bajos anotados en tasks.md.

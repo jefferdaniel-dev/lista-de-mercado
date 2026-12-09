@@ -42,3 +42,15 @@ export type Filters = {
 };
 
 export type View = "table" | "cards" | "shop";
+
+export type PurchaseItem = Pick<
+  Item,
+  "id" | "name" | "emoji" | "category" | "amount" | "unit" | "price" | "priceMode" | "discount"
+> & { total: number | null };
+
+export type Purchase = {
+  id: string;
+  date: string;
+  items: PurchaseItem[];
+  spent: number;
+};

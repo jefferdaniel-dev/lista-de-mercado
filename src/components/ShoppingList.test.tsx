@@ -278,6 +278,85 @@ describe("agregar producto", () => {
     expect(localStorage.getItem(KEY)).toBeNull();
   });
 
+  it("el error de la cantidad sale bajo su campo, lo marca inválido y recibe el foco", async () => {
+    await mount();
+    const form = openNewForm();
+    fireEvent.change(form.getByLabelText("Nombre"), { target: { value: "Arroz" } });
+    fireEvent.change(form.getByLabelText("Cantidad o peso"), { target: { value: "0" } });
+    fireEvent.click(form.getByRole("button", { name: "Guardar" }));
+    const field = form.getByLabelText("Cantidad o peso");
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveAccessibleDescription(/cantidad/i);
+    expect(field.closest("div")).toContainElement(form.getByRole("alert"));
+    expect(field).toHaveFocus();
+  });
+
+  it("el error del precio sale bajo el precio y el foco va a ese campo", async () => {
+    await mount();
+    const form = openNewForm();
+    fireEvent.change(form.getByLabelText("Nombre"), { target: { value: "Arroz" } });
+    fireEvent.change(form.getByLabelText("Precio por und"), { target: { value: "abc" } });
+    fireEvent.click(form.getByRole("button", { name: "Guardar" }));
+    const field = form.getByLabelText("Precio por und");
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveAccessibleDescription(/precio/i);
+    expect(field).toHaveFocus();
+    expect(form.getByLabelText("Cantidad o peso")).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("el nombre vacío marca el campo Nombre", async () => {
+    await mount();
+    const form = openNewForm();
+    fireEvent.click(form.getByRole("button", { name: "Guardar" }));
+    const field = form.getByLabelText("Nombre");
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveAccessibleDescription("Escribe el nombre del producto.");
+    expect(field).toHaveFocus();
+  });
+
+  it("con varios errores el foco va al primer campo con error", async () => {
+    await mount();
+    const form = openNewForm();
+    fireEvent.change(form.getByLabelText("Cantidad o peso"), { target: { value: "0" } });
+    fireEvent.click(form.getByRole("button", { name: "Guardar" }));
+    expect(form.getByLabelText("Nombre")).toHaveAttribute("aria-invalid", "true");
+    expect(form.getByLabelText("Cantidad o peso")).toHaveAttribute("aria-invalid", "true");
+    expect(form.getByLabelText("Cantidad o peso")).toHaveFocus();
+  });
+
+  it("al corregir y guardar ya no quedan errores", async () => {
+    await mount();
+    const form = openNewForm();
+    fireEvent.click(form.getByRole("button", { name: "Guardar" }));
+    fireEvent.change(form.getByLabelText("Nombre"), { target: { value: "Arroz" } });
+    fireEvent.click(form.getByRole("button", { name: "Guardar" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("los campos del formulario usan un borde con contraste, no comment ni terminal-black", async () => {
+    await mount();
+    const form = openNewForm();
+    for (const label of ["Nombre", "Cantidad o peso"]) {
+      expect(form.getByLabelText(label)).toHaveClass("border-fg-dark/60");
+      expect(form.getByLabelText(label)).not.toHaveClass("border-comment", "border-terminal-black");
+    }
+  });
+
+  it("el placeholder del formulario usa fg-dark, no comment", async () => {
+    await mount();
+    const field = openNewForm().getByLabelText("Nombre");
+    expect(field).toHaveClass("placeholder:text-fg-dark");
+    expect(field).not.toHaveClass("placeholder:text-comment");
+  });
+
+  it("el buscador y los selectores de filtro usan el borde con contraste", async () => {
+    store([papa]);
+    await mount();
+    expect(screen.getByLabelText("Buscar")).toHaveClass("border-fg-dark/60");
+    expect(screen.getByLabelText("Buscar")).not.toHaveClass("border-comment");
+    expect(screen.getByRole("group", { name: "Vista" })).toHaveClass("border-fg-dark/60");
+  });
+
   it("el campo Emoji arranca vacío con 🛒 como marcador y guarda 🛒 si queda vacío", async () => {
     await mount();
     const form = openNewForm();
@@ -712,6 +791,22 @@ describe("descargar JSON", () => {
     expect(JSON.parse(await result.blob!.text()).menu).toEqual(menuFile(menuA));
   });
 
+  it("avisa con un mensaje de estado cuántos productos se respaldaron", async () => {
+    store([papa, leche]);
+    await mount();
+    setupDownload();
+    fireEvent.click(screen.getByRole("button", { name: "Descargar JSON" }));
+    expect(screen.getByText("Respaldo descargado: 2 productos y menú")).toHaveAttribute("role", "status");
+  });
+
+  it("el aviso usa el singular con un producto", async () => {
+    store([papa]);
+    await mount();
+    setupDownload();
+    fireEvent.click(screen.getByRole("button", { name: "Descargar JSON" }));
+    expect(screen.getByText("Respaldo descargado: 1 producto y menú")).toHaveAttribute("role", "status");
+  });
+
   it("libera la URL temporal después de la descarga", async () => {
     store([papa]);
     await mount();
@@ -899,5 +994,353 @@ describe("guardado no disponible", () => {
     setView("Tabla");
     fireEvent.click(screen.getByRole("checkbox", { name: "Comprado: Papa" }));
     expect(screen.getByRole("alert")).toHaveTextContent(/Descarga el JSON/);
+  });
+});
+
+describe("guardar compra de hoy", () => {
+  const HISTORY = "lista-mercado:history";
+  const HISTORY_BACKUP = "lista-mercado:history-backup:";
+  const boughtPapa = { ...papa, bought: true };
+  const boughtLeche = { ...leche, bought: true };
+  const history = (): { id: string; date: string; items: { id: string; total: number | null }[]; spent: number }[] =>
+    JSON.parse(localStorage.getItem(HISTORY) ?? "null")?.purchases ?? [];
+  const saveButton = () => screen.getByRole("button", { name: "Guardar compra de hoy" });
+  const day = (iso: string) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${iso}T12:00:00`));
+  };
+  const earlier = {
+    id: "viejo",
+    date: "2026-12-01",
+    items: [],
+    spent: 0,
+  };
+  const savedToday = (id = "hoy") => ({ ...earlier, id, date: "2026-12-08" });
+
+  it("está deshabilitado sin productos comprados", async () => {
+    store([papa]);
+    await mount();
+    expect(saveButton()).toBeDisabled();
+  });
+
+  it("se habilita al marcar un producto como comprado", async () => {
+    store([boughtPapa]);
+    await mount();
+    expect(saveButton()).toBeEnabled();
+  });
+
+  it("guarda solo los comprados con la fecha local de hoy y el gasto", async () => {
+    store([boughtPapa, leche]);
+    day("2026-12-08");
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    await mount();
+    fireEvent.click(saveButton());
+    const [purchase] = history();
+    expect(purchase.date).toBe("2026-12-08");
+    expect(purchase.spent).toBe(6000);
+    expect(purchase.items).toEqual([
+      {
+        id: "p",
+        name: "Papa",
+        emoji: "🥔",
+        category: "Verduras",
+        amount: 2,
+        unit: "kg",
+        price: 3000,
+        priceMode: "unit",
+        discount: null,
+        total: 6000,
+      },
+    ]);
+  });
+
+  it("guarda con total nulo el producto comprado sin precio", async () => {
+    store([{ ...boughtPapa, price: null }]);
+    day("2026-12-08");
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    await mount();
+    fireEvent.click(saveButton());
+    expect(history()[0].items[0].total).toBeNull();
+    expect(history()[0].spent).toBe(0);
+  });
+
+  it("muestra un mensaje de estado al guardar", async () => {
+    store([boughtPapa, boughtLeche]);
+    day("2026-12-08");
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    await mount();
+    fireEvent.click(saveButton());
+    expect(screen.getByText(/Compra guardada: 2 productos/)).toBeInTheDocument();
+  });
+
+  it("pregunta con el conteo si desmarcar los comprados", async () => {
+    store([boughtPapa, boughtLeche]);
+    day("2026-12-08");
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await mount();
+    fireEvent.click(saveButton());
+    expect(confirm).toHaveBeenCalledWith("Compra guardada. ¿Desmarcar los 2 comprados para el próximo mercado?");
+  });
+
+  it("usa el singular cuando es un solo producto", async () => {
+    store([boughtPapa]);
+    day("2026-12-08");
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await mount();
+    fireEvent.click(saveButton());
+    expect(confirm).toHaveBeenCalledWith("Compra guardada. ¿Desmarcar el producto comprado para el próximo mercado?");
+  });
+
+  it("al desmarcar tras guardar, el foco pasa al encabezado", async () => {
+    store([boughtPapa]);
+    day("2026-12-08");
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    await mount();
+    fireEvent.click(saveButton());
+    expect(screen.getByRole("heading", { name: "Lista del mercado" })).toHaveFocus();
+  });
+
+  it("si se acepta, desmarca todos y conserva sus precios", async () => {
+    store([boughtPapa, boughtLeche]);
+    day("2026-12-08");
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    await mount();
+    fireEvent.click(saveButton());
+    expect(saved()).toEqual([papa, leche]);
+    expect(history()).toHaveLength(1);
+  });
+
+  it("si no se acepta, los deja marcados", async () => {
+    store([boughtPapa, boughtLeche]);
+    day("2026-12-08");
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    await mount();
+    fireEvent.click(saveButton());
+    expect(saved()).toEqual([boughtPapa, boughtLeche]);
+    expect(history()).toHaveLength(1);
+  });
+
+  describe("ya hay una compra de hoy", () => {
+    async function openChoice() {
+      store([boughtPapa]);
+      localStorage.setItem(HISTORY, JSON.stringify({ version: 1, purchases: [earlier, savedToday()] }));
+      day("2026-12-08");
+      await mount();
+      fireEvent.click(saveButton());
+      return within(screen.getByRole("dialog", { name: /Ya guardaste una compra hoy/ }));
+    }
+
+    it("pregunta con tres opciones y no guarda todavía", async () => {
+      const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+      const dialog = await openChoice();
+      expect(dialog.getByText("Ya guardaste una compra hoy. ¿Reemplazarla o agregar otra?")).toBeInTheDocument();
+      expect(dialog.getAllByRole("button").map((b) => b.textContent)).toEqual([
+        "Cancelar",
+        "Reemplazar",
+        "Agregar otra",
+      ]);
+      expect(history()).toHaveLength(2);
+      expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it("Reemplazar deja una sola compra de hoy y respalda el historial anterior", async () => {
+      vi.spyOn(window, "confirm").mockReturnValue(false);
+      const dialog = await openChoice();
+      fireEvent.click(dialog.getByRole("button", { name: "Reemplazar" }));
+      expect(history().map((p) => p.id)).toHaveLength(2);
+      expect(history().some((p) => p.id === "hoy")).toBe(false);
+      expect(history()[0].id).toBe("viejo");
+      const backup = Object.keys(localStorage).find((k) => k.startsWith(HISTORY_BACKUP));
+      expect(JSON.parse(localStorage.getItem(backup!) ?? "null").purchases.map((p: { id: string }) => p.id)).toEqual(["hoy"]);
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    it("Agregar otra es el botón principal y Reemplazar el secundario", async () => {
+      const dialog = await openChoice();
+      expect(dialog.getByRole("button", { name: "Agregar otra" })).toHaveClass("bg-blue");
+      expect(dialog.getByRole("button", { name: "Reemplazar" })).not.toHaveClass("bg-blue");
+    });
+
+    it("con una compra hoy dice cuántos productos y cuánto gasto se reemplazan", async () => {
+      store([boughtPapa]);
+      const today = { ...savedToday(), items: [{ ...boughtPapa, total: 6000 }, { ...boughtLeche, total: 5000 }], spent: 11000 };
+      localStorage.setItem(HISTORY, JSON.stringify({ version: 1, purchases: [earlier, today] }));
+      day("2026-12-08");
+      await mount();
+      fireEvent.click(saveButton());
+      const dialog = within(screen.getByRole("dialog"));
+      expect(nbsp(dialog.getByText(/se reemplazará por esta/).textContent)).toBe(
+        "La compra de hoy (2 productos, $ 11.000) se reemplazará por esta.",
+      );
+    });
+
+    it("con varias compras hoy dice cuántas se reemplazan", async () => {
+      store([boughtPapa]);
+      localStorage.setItem(HISTORY, JSON.stringify({ version: 1, purchases: [savedToday("a"), savedToday("b"), savedToday("c")] }));
+      day("2026-12-08");
+      await mount();
+      fireEvent.click(saveButton());
+      expect(within(screen.getByRole("dialog")).getByText("Las 3 compras de hoy se reemplazarán por esta.")).toBeInTheDocument();
+    });
+
+    it("el foco inicial está en Cancelar", async () => {
+      const dialog = await openChoice();
+      expect(dialog.getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    });
+
+    it("Tab en el último botón vuelve al primero y Shift+Tab en el primero va al último", async () => {
+      const dialog = await openChoice();
+      const [first, , last] = dialog.getAllByRole("button");
+      last.focus();
+      fireEvent.keyDown(last, { key: "Tab" });
+      expect(first).toHaveFocus();
+      fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
+      expect(last).toHaveFocus();
+    });
+
+    it("usa el historial vigente al elegir, no el de cuando se abrió", async () => {
+      vi.spyOn(window, "confirm").mockReturnValue(false);
+      const dialog = await openChoice();
+      const outside = { ...earlier, id: "fuera", date: "2026-11-20" };
+      localStorage.setItem(HISTORY, JSON.stringify({ version: 1, purchases: [earlier, savedToday(), outside] }));
+      fireEvent.click(dialog.getByRole("button", { name: "Agregar otra" }));
+      expect(history().map((p) => p.id)).toContain("fuera");
+      expect(history()).toHaveLength(4);
+    });
+
+    it("Agregar otra conserva la de hoy y suma una nueva", async () => {
+      vi.spyOn(window, "confirm").mockReturnValue(false);
+      const dialog = await openChoice();
+      fireEvent.click(dialog.getByRole("button", { name: "Agregar otra" }));
+      expect(history()).toHaveLength(3);
+      expect(history().filter((p) => p.date === "2026-12-08")).toHaveLength(2);
+    });
+
+    it("Cancelar no guarda ni pregunta por desmarcar", async () => {
+      const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+      const dialog = await openChoice();
+      fireEvent.click(dialog.getByRole("button", { name: "Cancelar" }));
+      expect(history()).toHaveLength(2);
+      expect(confirm).not.toHaveBeenCalled();
+      expect(saved()).toEqual([boughtPapa]);
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    it("Escape cancela y el foco vuelve al botón de guardar", async () => {
+      await openChoice();
+      fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(history()).toHaveLength(2);
+      expect(saveButton()).toHaveFocus();
+    });
+  });
+
+  it("no guarda ni pierde nada si el historial dañado no se pudo respaldar", async () => {
+    store([boughtPapa]);
+    localStorage.setItem(HISTORY, "{no es json");
+    day("2026-12-08");
+    const setItem = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key, value) {
+      if (key.startsWith(HISTORY_BACKUP)) throw new Error("cuota");
+      return setItem.call(this, key, value);
+    });
+    await mount();
+    fireEvent.click(saveButton());
+    expect(localStorage.getItem(HISTORY)).toBe("{no es json");
+    expect(screen.getByRole("alert")).toHaveTextContent(/no se guardó la compra/);
+  });
+
+  it("cargar un JSON con historial respalda el actual antes de reemplazarlo", async () => {
+    store([papa]);
+    localStorage.setItem(HISTORY, JSON.stringify({ version: 1, purchases: [earlier] }));
+    await mount();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const incoming = { ...earlier, id: "nuevo", date: "2026-11-01" };
+    await loadFile(JSON.stringify({ version: 2, items: [leche], history: { version: 1, purchases: [incoming] } }));
+    await screen.findByRole("button", { name: "Leche" });
+    expect(history()).toEqual([incoming]);
+    const backup = Object.keys(localStorage).find((k) => k.startsWith(HISTORY_BACKUP));
+    expect(JSON.parse(localStorage.getItem(backup!) ?? "null").purchases).toEqual([earlier]);
+  });
+
+  it("cargar un JSON sin historial no toca el historial", async () => {
+    store([papa]);
+    const text = JSON.stringify({ version: 1, purchases: [earlier] });
+    localStorage.setItem(HISTORY, text);
+    await mount();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    await loadFile(JSON.stringify({ version: 2, items: [leche] }));
+    await screen.findByRole("button", { name: "Leche" });
+    expect(localStorage.getItem(HISTORY)).toBe(text);
+  });
+});
+
+describe("cambios desde otra pestaña", () => {
+  const storageEvent = (key: string, newValue: string | null) =>
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key, newValue }));
+    });
+  const raw = (key: string) => localStorage.getItem(key);
+
+  it("recarga la lista cuando otra pestaña la guarda, sin escribir", async () => {
+    store([papa]);
+    await mount();
+    store([papa, leche]);
+    const spy = vi.spyOn(Storage.prototype, "setItem");
+    storageEvent(KEY, raw(KEY));
+    expect(screen.getByRole("button", { name: "Leche" })).toBeInTheDocument();
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("marcar tras un cambio externo conserva ambos cambios", async () => {
+    store([papa, leche]);
+    await mount();
+    store([papa, { ...leche, bought: true }]);
+    storageEvent(KEY, raw(KEY));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Comprado: Papa" }));
+    expect(saved().map((i) => i.bought)).toEqual([true, true]);
+  });
+
+  it("recarga los filtros y la vista guardados por otra pestaña", async () => {
+    store([papa, leche]);
+    await mount();
+    localStorage.setItem("lista-mercado:filters", JSON.stringify({ search: "pap", category: "", frequency: [], hideBought: false }));
+    storageEvent("lista-mercado:filters", raw("lista-mercado:filters"));
+    expect(screen.getByLabelText("Buscar")).toHaveValue("pap");
+    expect(screen.queryByRole("button", { name: "Leche" })).not.toBeInTheDocument();
+    localStorage.setItem("lista-mercado:view", JSON.stringify("cards"));
+    storageEvent("lista-mercado:view", raw("lista-mercado:view"));
+    expect(screen.getByRole("button", { name: "Tarjetas" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("guardar el detalle conserva el comprado que llegó de otra pestaña", async () => {
+    store([papa, leche]);
+    await mount();
+    const form = openPapaDetail();
+    store([{ ...papa, bought: true }, leche]);
+    storageEvent(KEY, raw(KEY));
+    fireEvent.change(form.getByLabelText(/Nota/), { target: { value: "orgánica" } });
+    fireEvent.click(form.getByRole("button", { name: "Guardar" }));
+    const p = saved().find((i) => i.id === "p");
+    expect(p?.bought).toBe(true);
+    expect(p?.note).toBe("orgánica");
+  });
+
+  it("JSON dañado desde otra pestaña no sobrescribe la lista", async () => {
+    store([papa]);
+    await mount();
+    localStorage.setItem(KEY, "{dañado");
+    const spy = vi.spyOn(Storage.prototype, "setItem");
+    storageEvent(KEY, raw(KEY));
+    expect(spy.mock.calls.some(([k]) => k === KEY)).toBe(false);
+    expect(screen.getByRole("region", { name: "Resumen de gasto" })).toBeInTheDocument();
+  });
+
+  it("ignora eventos de otras claves", async () => {
+    store([papa]);
+    await mount();
+    store([papa, leche]);
+    storageEvent("otra-cosa", "x");
+    expect(screen.queryByRole("button", { name: "Leche" })).not.toBeInTheDocument();
   });
 });

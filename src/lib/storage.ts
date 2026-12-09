@@ -11,15 +11,20 @@ import {
   type Filters,
   type Frequency,
   type Item,
+  type Purchase,
+  type PurchaseItem,
   type Unit,
   type View,
 } from "./types";
 
-const KEYS = {
+export const KEYS = {
   items: "lista-mercado:items",
   itemsBackup: "lista-mercado:items-backup:",
   menu: "lista-mercado:menu",
   menuBackup: "lista-mercado:menu-backup:",
+  menuWeek: "lista-mercado:menu-week",
+  history: "lista-mercado:history",
+  historyBackup: "lista-mercado:history-backup:",
   filters: "lista-mercado:filters",
   view: "lista-mercado:view",
 } as const;
@@ -35,10 +40,12 @@ const MAX_SEARCH = 100;
 const MAX_BACKUPS = 5;
 const MAX_PRICE = 100_000_000;
 
-export const MAX_IMPORT_BYTES = 1_000_000;
+export const MAX_IMPORT_BYTES = 5_000_000;
 
 const ITEMS_VERSION = 2;
 const MENU_VERSION = 1;
+const HISTORY_VERSION = 1;
+export const MAX_PURCHASES = 500;
 
 type ItemBase = Pick<Item, "id" | "name" | "emoji" | "bought" | "frequency" | "category">;
 
@@ -305,6 +312,14 @@ export const saveView = (view: View): void => {
   write(KEYS.view, view);
 };
 
+export const loadMenuWeek = (): number =>
+  read(KEYS.menuWeek, (data) =>
+    typeof data === "number" && Number.isInteger(data) && data >= 0 && data < WEEKS.length ? data : null,
+  ) ?? 0;
+export const saveMenuWeek = (week: number): void => {
+  write(KEYS.menuWeek, week);
+};
+
 function toMeal(value: unknown): Meal | null {
   return isRecord(value) && isText(value.adult, MAX_TEXT) && isText(value.baby, MAX_TEXT)
     ? { adult: value.adult, baby: value.baby }
@@ -379,19 +394,139 @@ export const backupMenu = (menu: Menu): boolean =>
   typeof window !== "undefined" &&
   backupRaw(JSON.stringify({ version: MENU_VERSION, weeks: menu }), KEYS.menuBackup);
 
-// Archivo de respaldo: lista y menú actual juntos.
-export const exportJson = (items: Item[]): string =>
-  JSON.stringify({
+function toPurchaseItem(value: unknown): PurchaseItem | null {
+  if (!isRecord(value)) return null;
+  const discount = toDiscount(value.discount);
+  if (
+    isText(value.id, MAX_TEXT) &&
+    value.id !== "" &&
+    isText(value.name, MAX_TEXT) &&
+    isText(value.emoji, MAX_EMOJI) &&
+    CATEGORIES.includes(value.category as Category) &&
+    inRange(value.amount, 0, MAX_AMOUNT) &&
+    value.amount > 0 &&
+    UNITS.includes(value.unit as Unit) &&
+    (value.price === null || (Number.isInteger(value.price) && inRange(value.price, 0, MAX_PRICE))) &&
+    (value.priceMode === "unit" || value.priceMode === "total") &&
+    discount !== undefined &&
+    (value.total === null || inRange(value.total, 0, MAX_PRICE * MAX_AMOUNT))
+  ) {
+    return {
+      id: value.id,
+      name: value.name,
+      emoji: value.emoji,
+      category: value.category as Category,
+      amount: value.amount,
+      unit: value.unit as Unit,
+      price: value.price as number | null,
+      priceMode: value.priceMode,
+      discount,
+      total: value.total as number | null,
+    };
+  }
+  return null;
+}
+
+function isLocalDate(text: unknown): text is string {
+  if (typeof text !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const [y, m, d] = text.split("-").map(Number);
+  const date = new Date(y, m - 1, d);
+  return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d;
+}
+
+function toPurchase(value: unknown): Purchase | null {
+  if (
+    !isRecord(value) ||
+    !isText(value.id, MAX_TEXT) ||
+    value.id === "" ||
+    !isLocalDate(value.date) ||
+    !Array.isArray(value.items) ||
+    value.items.length > MAX_ITEMS ||
+    !inRange(value.spent, 0, MAX_PRICE * MAX_AMOUNT * MAX_ITEMS)
+  ) {
+    return null;
+  }
+  const items: PurchaseItem[] = [];
+  for (const entry of value.items as unknown[]) {
+    const item = toPurchaseItem(entry);
+    if (!item) return null;
+    items.push(item);
+  }
+  return { id: value.id, date: value.date, items, spent: value.spent };
+}
+
+function rescuePurchases(data: unknown): Purchase[] {
+  const entries = isRecord(data) && Array.isArray(data.purchases) ? (data.purchases as unknown[]) : [];
+  const purchases: Purchase[] = [];
+  const ids = new Set<string>();
+  for (const entry of entries) {
+    const purchase = toPurchase(entry);
+    if (purchase && !ids.has(purchase.id) && purchases.length < MAX_PURCHASES) {
+      ids.add(purchase.id);
+      purchases.push(purchase);
+    }
+  }
+  return purchases;
+}
+
+// Estricto (para Cargar JSON): cualquier registro inválido rechaza todo el historial.
+export function parseHistory(data: unknown): Purchase[] | null {
+  if (!isRecord(data) || data.version !== HISTORY_VERSION || !Array.isArray(data.purchases)) return null;
+  const purchases = rescuePurchases(data);
+  return purchases.length === data.purchases.length ? purchases : null;
+}
+
+// Mismas reglas que loadItems: con datos guardados nunca se pierde nada sin respaldo.
+export function loadHistory(): { purchases: Purchase[]; canSave: boolean } {
+  if (typeof window === "undefined") return { purchases: [], canSave: true };
+  let raw: string | null;
+  try {
+    raw = window.localStorage.getItem(KEYS.history);
+  } catch {
+    return { purchases: [], canSave: false };
+  }
+  if (raw === null) return { purchases: [], canSave: true };
+
+  let data: unknown = null;
+  try {
+    data = JSON.parse(raw);
+    const purchases = parseHistory(data);
+    if (purchases) return { purchases, canSave: true };
+  } catch {
+    // JSON corrupto: no hay nada que rescatar.
+  }
+  return { purchases: rescuePurchases(data), canSave: backupRaw(raw, KEYS.historyBackup) };
+}
+
+export const saveHistory = (purchases: Purchase[]): boolean =>
+  purchases.length <= MAX_PURCHASES && write(KEYS.history, { version: HISTORY_VERSION, purchases });
+
+export const historyToJson = (purchases: Purchase[]): string =>
+  JSON.stringify({ version: HISTORY_VERSION, purchases });
+
+export const backupHistory = (purchases: Purchase[]): boolean =>
+  typeof window !== "undefined" && backupRaw(historyToJson(purchases), KEYS.historyBackup);
+
+// Archivo de respaldo: lista, menú y historial actuales juntos.
+export function exportJson(items: Item[]): string {
+  const { purchases } = loadHistory();
+  return JSON.stringify({
     version: ITEMS_VERSION,
     items,
     menu: { version: MENU_VERSION, weeks: loadMenu().menu },
+    ...(purchases.length > 0 && { history: { version: HISTORY_VERSION, purchases } }),
   });
+}
 
-// menu es null si el archivo no trae menú; si lo trae y es inválido, todo es null.
-export function parseImport(data: unknown): { items: Item[]; menu: Menu | null } | null {
+// menu e history faltan si el archivo no los trae; si trae alguno inválido, todo es null.
+export function parseImport(
+  data: unknown,
+): { items: Item[]; menu: Menu | null; history?: Purchase[] } | null {
   const items = parseItems(data);
-  if (!items) return null;
-  if (!isRecord(data) || !Object.hasOwn(data, "menu")) return { items, menu: null };
-  const menu = parseMenu(data.menu);
-  return menu ? { items, menu } : null;
+  if (!items || !isRecord(data)) return items ? { items, menu: null } : null;
+  const menu = Object.hasOwn(data, "menu") ? parseMenu(data.menu) : null;
+  if (Object.hasOwn(data, "menu") && !menu) return null;
+  if (!Object.hasOwn(data, "history")) return { items, menu };
+  const history = parseHistory(data.history);
+  return history ? { items, menu, history } : null;
 }

@@ -1,6 +1,6 @@
 ---
-name: fury
-description: FURY, revisor de seguridad. Revisa el cambio buscando fugas de secretos y riesgos de seguridad web. Solo lectura.
+name: danzo
+description: DANZO, revisor de seguridad (Raíz). Revisa el cambio buscando fugas de secretos y riesgos de seguridad web. Solo lectura.
 tools: Read, Glob, Grep, Bash(git diff:*), Bash(git status:*)
 model: opus
 color: red

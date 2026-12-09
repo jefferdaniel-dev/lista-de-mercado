@@ -6,7 +6,7 @@
   <img src="https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white" alt="Next.js 16">
   <img src="https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&logoColor=white" alt="TypeScript 5">
   <img src="https://img.shields.io/badge/Tailwind_CSS-4-06b6d4?logo=tailwindcss&logoColor=white" alt="Tailwind CSS 4">
-  <img src="https://img.shields.io/badge/pruebas-215_%E2%9C%93-3fb950?logo=vitest&logoColor=white" alt="215 pruebas">
+  <img src="https://img.shields.io/badge/pruebas-334_%E2%9C%93-3fb950?logo=vitest&logoColor=white" alt="334 pruebas">
   <img src="https://img.shields.io/badge/Vercel-Hobby-000000?logo=vercel&logoColor=white" alt="Vercel Hobby">
   <img src="https://img.shields.io/badge/costo-%240_%C2%B7_capa_gratuita-9d7cd8" alt="Costo: $0, capa gratuita">
 </p>
@@ -112,13 +112,14 @@ Cada tarea pasa por un equipo de agentes de [Claude Code](https://claude.com/cla
 | Agente | Rol |
 |---|---|
 | 🧙 **HIRUZEN** | Orquestador: toma una tarea de `brain/tasks.md`, delega y decide |
-| 💪 **PICCOLO** | Implementa, con la prueba primero |
+| 🌳 **YAMATO** | Implementa, con la prueba primero |
 | 🥋 **ROCK LEE** | Corre pruebas, lint y build |
 | 🦌 **SHIKAMARU** | Vigila que no se haga más de lo pedido |
-| 🛡️ **FURY** | Seguridad: secretos, datos y XSS |
+| 🕶️ **DANZO** | Seguridad: secretos, datos y XSS |
 | 👁️ **KAKASHI** | Buenas prácticas de front y accesibilidad |
 | 🌸 **INO** | Auditoría de UX/UI: usa la app como un usuario real, bajo pedido |
-| ⚖️ **JUEZ** | Diagnostica un fallo antes de reintentar |
+| 🐸 **JIRAIYA** | QA funcional en el navegador: casos límite, datos y regresiones, bajo pedido |
+| 💉 **TSUNADE** | Diagnostica un fallo antes de reintentar |
 
 Las reglas del proyecto están en [`CLAUDE.md`](CLAUDE.md) y los agentes en [`.claude/agents/`](.claude/agents).
 

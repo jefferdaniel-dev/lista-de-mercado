@@ -2,21 +2,26 @@
 
 import { useEffect, useId, useRef, useState, type ChangeEvent } from "react";
 import { DEFAULT_FILTERS, filterItems } from "@/lib/filters";
-import { formatCOP, spendSummary } from "@/lib/pricing";
+import { formatCOP, itemTotal, spendSummary } from "@/lib/pricing";
 import {
   MAX_IMPORT_BYTES,
+  MAX_PURCHASES,
   backupItems,
+  backupHistory,
   backupMenu,
   exportJson,
   loadFilters,
+  loadHistory,
   loadItems,
   loadMenu,
   loadView,
   parseImport,
   saveFilters,
+  saveHistory,
   saveItems,
   saveMenu,
   saveView,
+  KEYS,
 } from "@/lib/storage";
 import {
   CATEGORIES,
@@ -24,6 +29,7 @@ import {
   type Category,
   type Filters,
   type Item,
+  type Purchase,
   type View,
 } from "@/lib/types";
 import { plannedCount } from "@/lib/menu";
@@ -40,9 +46,9 @@ const VIEWS: { value: View; label: string }[] = [
 ];
 
 const BUTTON =
-  "h-10 rounded-lg border border-terminal-black bg-bg-dark px-3.5 text-sm text-fg hover:bg-bg-highlight";
+  "h-10 rounded-lg border border-fg-dark/60 bg-bg-dark px-3.5 text-sm text-fg hover:bg-bg-highlight";
 const PRIMARY = "h-10 rounded-lg bg-blue px-4 text-sm font-semibold text-bg-dark hover:bg-cyan";
-const FIELD = "h-10 rounded-lg border border-terminal-black bg-bg px-3 text-sm text-fg";
+const FIELD = "h-10 rounded-lg border border-fg-dark/60 bg-bg px-3 text-sm text-fg placeholder:text-fg-dark";
 
 const randomId = () =>
   globalThis.crypto?.randomUUID?.() ??
@@ -87,6 +93,239 @@ function today(): string {
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
+function newPurchase(items: Item[]): Purchase {
+  const bought = items.filter((i) => i.bought);
+  return {
+    id: randomId(),
+    date: today(),
+    items: bought.map((i) => ({
+      id: i.id,
+      name: i.name,
+      emoji: i.emoji,
+      category: i.category,
+      amount: i.amount,
+      unit: i.unit,
+      price: i.price,
+      priceMode: i.priceMode,
+      discount: i.discount,
+      total: itemTotal(i),
+    })),
+    spent: spendSummary(bought).spent,
+  };
+}
+
+function FilterControls({
+  filters,
+  view,
+  onFilters,
+  onView,
+  onUncheck,
+  boughtCount,
+}: {
+  filters: Filters;
+  view: View;
+  onFilters: (next: Filters) => void;
+  onView: (next: View) => void;
+  onUncheck?: () => void;
+  boughtCount: number;
+}) {
+  return (
+    <>
+      <label className="flex min-w-0 flex-col gap-1.5 text-xs text-fg-dark sm:flex-[1_1_150px]">
+        <span className="sr-only sm:not-sr-only">Categoría</span>
+        <select
+          value={filters.category}
+          onChange={(e) => onFilters({ ...filters, category: e.target.value as Category | "" })}
+          className={FIELD}
+        >
+          <option value="">Categoría: todas</option>
+          {CATEGORIES.map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </select>
+      </label>
+      <fieldset className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 sm:col-auto">
+        <legend className="sr-only sm:not-sr-only sm:mb-1.5 sm:text-xs sm:text-fg-dark">Frecuencia</legend>
+        {FREQUENCIES.map((f) => (
+          <label
+            key={f}
+            className="flex h-10 min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-fg-dark/60 px-2 text-sm sm:px-3"
+          >
+            <input
+              type="checkbox"
+              checked={filters.frequency.includes(f)}
+              onChange={(e) =>
+                onFilters({
+                  ...filters,
+                  frequency: e.target.checked
+                    ? FREQUENCIES.filter((x) => x === f || filters.frequency.includes(x))
+                    : filters.frequency.filter((x) => x !== f),
+                })
+              }
+              className="size-4.5 accent-blue"
+            />
+            {f}
+          </label>
+        ))}
+      </fieldset>
+      <label className="flex h-10 min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-fg-dark/60 px-2 text-sm sm:px-3">
+        <input
+          type="checkbox"
+          checked={filters.hideBought}
+          onChange={(e) => onFilters({ ...filters, hideBought: e.target.checked })}
+          className="size-4.5 accent-blue"
+        />
+        Ocultar comprados
+      </label>
+      {onUncheck && (
+        <button
+          type="button"
+          disabled={boughtCount === 0}
+          onClick={onUncheck}
+          className="h-10 min-w-0 rounded-lg border border-red px-2 text-sm text-red hover:bg-red/10 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent sm:px-3.5"
+        >
+          Desmarcar todos
+        </button>
+      )}
+      <div
+        role="group"
+        aria-label="Vista"
+        className="col-span-2 flex gap-1 rounded-xl border border-fg-dark/60 bg-bg p-1 sm:ml-auto"
+      >
+        {VIEWS.map((v) => (
+          <button
+            key={v.value}
+            type="button"
+            aria-pressed={view === v.value}
+            onClick={() => onView(v.value)}
+            className={`h-10 flex-1 whitespace-nowrap rounded-md px-3.5 text-sm font-semibold sm:flex-none ${
+              view === v.value ? "bg-blue text-bg-dark" : "text-fg-dark hover:text-fg"
+            }`}
+          >
+            {v.label}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function MenuAction({ label, disabled, onSelect }: { label: string; disabled?: boolean; onSelect: () => void }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onSelect}
+      className="h-11 rounded-lg px-3 text-left text-sm text-fg hover:bg-bg-highlight disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+    >
+      {label}
+    </button>
+  );
+}
+
+function FilterPanel({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+  const titleId = useId();
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    panel.current?.querySelector<HTMLElement>("select, input, button")?.focus();
+  }, []);
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end bg-bg-dark/80 sm:hidden"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="flex max-h-[85dvh] w-full flex-col gap-4 overflow-y-auto rounded-t-2xl border border-fg-dark/60 bg-bg p-4 shadow-2xl"
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onClose();
+          if (e.key === "Tab") {
+            const focusable = [...e.currentTarget.querySelectorAll<HTMLElement>("select, input, button:not(:disabled)")];
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (e.shiftKey && document.activeElement === first) {
+              e.preventDefault();
+              last.focus();
+            } else if (!e.shiftKey && document.activeElement === last) {
+              e.preventDefault();
+              first.focus();
+            }
+          }
+        }}
+      >
+        <h2 id={titleId} className="text-lg font-bold">
+          Filtros y vista
+        </h2>
+        <div className="grid grid-cols-2 gap-2">{children}</div>
+        <button type="button" onClick={onClose} className={PRIMARY}>
+          Listo
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function SameDayDialog({
+  todays,
+  onChoose,
+}: {
+  todays: Purchase[];
+  onChoose: (choice: "replace" | "add" | "cancel") => void;
+}) {
+  const titleId = useId();
+  const descId = useId();
+  const first = useRef<HTMLButtonElement>(null);
+  useEffect(() => first.current?.focus(), []);
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-bg-dark/80 p-4"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") onChoose("cancel");
+        // Con tres botones, Tab no debe salir del diálogo.
+        if (e.key === "Tab") {
+          const buttons = [...e.currentTarget.querySelectorAll("button")];
+          const edge = e.shiftKey ? buttons[0] : buttons[buttons.length - 1];
+          if (document.activeElement === edge) {
+            e.preventDefault();
+            (e.shiftKey ? buttons[buttons.length - 1] : buttons[0]).focus();
+          }
+        }
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={descId}
+        className="flex w-full max-w-sm flex-col gap-4 rounded-xl border border-fg-dark/60 bg-bg p-5 shadow-2xl"
+      >
+        <p id={titleId}>Ya guardaste una compra hoy. ¿Reemplazarla o agregar otra?</p>
+        <p id={descId} className="text-sm text-fg-dark">
+          {todays.length === 1
+            ? `La compra de hoy (${plural(todays[0].items.length, "producto")}, ${formatCOP(todays[0].spent)}) se reemplazará por esta.`
+            : `Las ${todays.length} compras de hoy se reemplazarán por esta.`}
+        </p>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <button type="button" ref={first} onClick={() => onChoose("cancel")} className={`${BUTTON} sm:flex-1`}>
+            Cancelar
+          </button>
+          <button type="button" onClick={() => onChoose("replace")} className={`${BUTTON} sm:flex-1`}>
+            Reemplazar
+          </button>
+          <button type="button" onClick={() => onChoose("add")} className={`${PRIMARY} sm:flex-1`}>
+            Agregar otra
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function ShoppingList() {
   const [loaded, setLoaded] = useState(false);
   const [items, setItems] = useState<Item[]>([]);
@@ -98,24 +337,65 @@ export default function ShoppingList() {
   const [importError, setImportError] = useState<string | null>(null);
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [undo, setUndo] = useState<{ id: string; name: string; key: number } | null>(null);
+  const [sameDay, setSameDay] = useState<Purchase[] | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
   const noticeCount = useRef(0);
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const saveOrigin = useRef<HTMLElement | null>(null);
+  const menuId = useId();
+  const filtersButton = useRef<HTMLButtonElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
   // localStorage solo existe en el navegador: se lee tras montar para no romper la hidratación,
   // y nada se escribe antes de esta lectura.
   useEffect(() => {
-    const stored = loadItems();
-    const mobile = window.matchMedia?.("(max-width: 639px)").matches ?? false;
+    const defaultView = (): View => (window.matchMedia?.("(max-width: 639px)").matches ? "cards" : "table");
+    const readItems = () => {
+      const stored = loadItems();
+      setItems(stored.items);
+      setCanSave(stored.canSave);
+    };
     /* eslint-disable react-hooks/set-state-in-effect -- sincroniza con localStorage tras montar */
-    setItems(stored.items);
-    setCanSave(stored.canSave);
+    readItems();
     setFilters(loadFilters());
-    setView(loadView(mobile ? "cards" : "table"));
+    setView(loadView(defaultView()));
     setLoaded(true);
     /* eslint-enable react-hooks/set-state-in-effect */
     navigator.storage?.persist?.().catch(() => {});
+
+    // Otra pestaña guardó: se relee para no pisar su cambio con el siguiente guardado de esta.
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === KEYS.items) readItems();
+      else if (e.key === KEYS.filters) setFilters(loadFilters());
+      else if (e.key === KEYS.view) setView(loadView(defaultView()));
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }, []);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setMenuOpen(false);
+      moreButton.current?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
+
+  function runFromMenu(action: () => void) {
+    setMenuOpen(false);
+    moreButton.current?.focus();
+    action();
+  }
+
+  function closePanel() {
+    setPanelOpen(false);
+    filtersButton.current?.focus();
+  }
 
   function commit(next: Item[]) {
     setUndo(null);
@@ -144,11 +424,69 @@ export default function ShoppingList() {
     if (undo) commit(items.map((i) => (i.id === undo.id ? { ...i, bought: false } : i)));
   }
 
+  const clearBought = () => commit(items.map((i) => (i.bought ? { ...i, bought: false } : i)));
+
   function uncheckAll() {
     const count = items.filter((i) => i.bought).length;
     if (count === 0 || !window.confirm(`¿Desmarcar ${plural(count, "producto")} comprado${count === 1 ? "" : "s"}?`))
       return;
-    commit(items.map((i) => (i.bought ? { ...i, bought: false } : i)));
+    clearBought();
+  }
+
+  // Safari no enfoca un botón al tocarlo: el origen explícito evita perder el foco.
+  function startSavePurchase(origin?: HTMLElement) {
+    if (!items.some((i) => i.bought)) return;
+    saveOrigin.current = origin ?? (document.activeElement as HTMLElement | null);
+    setImportStatus(null);
+    const history = loadHistory();
+    if (!history.canSave) {
+      setImportError("No se pudo respaldar el historial guardado, así que no se guardó la compra. Descarga el JSON antes de seguir.");
+      return;
+    }
+    setImportError(null);
+    const todays = history.purchases.filter((p) => p.date === today());
+    if (todays.length > 0) setSameDay(todays);
+    else savePurchase(history.purchases, "add");
+  }
+
+  function chooseSameDay(choice: "replace" | "add" | "cancel") {
+    setSameDay(null);
+    saveOrigin.current?.focus();
+    if (choice === "cancel") return;
+    const history = loadHistory();
+    if (!history.canSave) {
+      setImportError("No se pudo respaldar el historial guardado, así que no se guardó la compra. Descarga el JSON antes de seguir.");
+      return;
+    }
+    savePurchase(history.purchases, choice);
+  }
+
+  function savePurchase(purchases: Purchase[], mode: "replace" | "add") {
+    const purchase = newPurchase(items);
+    const kept = mode === "replace" ? purchases.filter((p) => p.date !== purchase.date) : purchases;
+    const removed = purchases.filter((q) => !kept.includes(q));
+    if (removed.length > 0 && !backupHistory(removed)) {
+      setImportError("No se pudo respaldar el historial, así que no se guardó la compra. Descarga el historial antes de reemplazar.");
+      return;
+    }
+    if (!saveHistory([...kept, purchase])) {
+      setImportError(
+        kept.length >= MAX_PURCHASES
+          ? `Llegaste al límite de ${MAX_PURCHASES} compras. Descarga el historial y borra las antiguas.`
+          : "No se pudo guardar la compra en este navegador.",
+      );
+      return;
+    }
+    const count = purchase.items.length;
+    setImportStatus(`Compra guardada: ${plural(count, "producto")}, ${formatCOP(purchase.spent)}.`);
+    const question =
+      count === 1
+        ? "Compra guardada. ¿Desmarcar el producto comprado para el próximo mercado?"
+        : `Compra guardada. ¿Desmarcar los ${count} comprados para el próximo mercado?`;
+    if (window.confirm(question)) {
+      clearBought();
+      heading.current?.focus();
+    }
   }
 
   function remove(id: string): boolean {
@@ -180,6 +518,8 @@ export default function ShoppingList() {
     link.remove();
     // Revocar en el mismo tick puede cancelar la descarga en algunos navegadores.
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setImportError(null);
+    setImportStatus(`Respaldo descargado: ${plural(items.length, "producto")} y menú`);
   }
 
   async function importFile(event: ChangeEvent<HTMLInputElement>) {
@@ -189,7 +529,7 @@ export default function ShoppingList() {
     setImportError(null);
     setImportStatus(null);
     if (file.size > MAX_IMPORT_BYTES) {
-      setImportError("El archivo es demasiado grande (máximo 1 MB). La lista no cambió.");
+      setImportError(`El archivo es demasiado grande (máximo ${MAX_IMPORT_BYTES / 1_000_000} MB). La lista no cambió.`);
       return;
     }
     let parsed: ReturnType<typeof parseImport> = null;
@@ -200,12 +540,14 @@ export default function ShoppingList() {
     }
     if (!parsed) {
       setImportError(
-        "El archivo no es válido: no es una lista del mercado en JSON (o su menú no es válido). Ni la lista ni el menú cambiaron.",
+        "El archivo no es válido: no es una lista del mercado en JSON (o su menú o historial no son válidos). No cambió nada.",
       );
       return;
     }
-    const { items: next, menu } = parsed;
-    const replaceNote = menu ? " También se reemplazará el menú actual." : "";
+    const { items: next, menu, history } = parsed;
+    const replaceNote =
+      (menu ? " También se reemplazará el menú actual." : "") +
+      (history ? " También se reemplazará el historial de compras." : "");
     const message =
       next.length === 0
         ? `El archivo trae 0 productos: la lista quedará vacía. ¿Reemplazar la lista actual?${replaceNote}`
@@ -223,11 +565,19 @@ export default function ShoppingList() {
         return;
       }
     }
+    if (history) {
+      const current = loadHistory();
+      if (!current.canSave || (current.purchases.length > 0 && !backupHistory(current.purchases))) {
+        setImportError("No se pudo respaldar el historial actual. Descarga el JSON antes de cargar otro.");
+        return;
+      }
+    }
     commit(next);
     const menuFailed = menu !== null && !saveMenu(menu);
-    if (menuFailed) setSaveFailed(true);
+    const historyFailed = history !== undefined && !saveHistory(history);
+    if (menuFailed || historyFailed) setSaveFailed(true);
     setImportStatus(
-      `Lista cargada: ${plural(next.length, "producto")}.${menuFailed ? " El menú no se pudo guardar en este navegador." : ""}`,
+      `Lista cargada: ${plural(next.length, "producto")}.${menuFailed ? " El menú no se pudo guardar en este navegador." : ""}${historyFailed ? " El historial no se pudo guardar en este navegador." : ""}`,
     );
   }
 
@@ -244,6 +594,7 @@ export default function ShoppingList() {
     setEditing({ id, newId: id });
   };
   const openFile = () => fileInput.current?.click();
+  const activeFilters = (filters.category ? 1 : 0) + filters.frequency.length + (filters.hideBought ? 1 : 0);
 
   const storageWarning = !canSave
     ? "No se pudieron respaldar los datos guardados, así que los cambios no se guardarán en este navegador. Descarga el JSON para no perder tus cambios."
@@ -252,7 +603,7 @@ export default function ShoppingList() {
       : null;
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6 sm:py-8">
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 pb-40 pt-6 sm:px-6 sm:py-8">
       <SectionNav current="mercado" />
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
@@ -260,19 +611,70 @@ export default function ShoppingList() {
             Lista del mercado
           </h1>
           {loaded && (
-            <p className="text-sm text-fg-dark">
+            <p className="hidden text-sm text-fg-dark sm:block">
               {visible.length} de {items.length} productos visibles · {items.length - boughtCount} por
               comprar
             </p>
           )}
+          {loaded && (
+            <p className="text-sm text-fg-dark sm:hidden">
+              {formatCOP(summary.spent)} gastado · {formatCOP(summary.pending)} falta · {boughtCount}/{items.length}
+            </p>
+          )}
         </div>
         {loaded && (
-          <div className="flex flex-wrap gap-2">
+          <div className="relative sm:hidden">
+            <button
+              ref={moreButton}
+              type="button"
+              aria-label="Más acciones"
+              aria-expanded={menuOpen}
+              aria-controls={menuId}
+              onClick={() => setMenuOpen(!menuOpen)}
+              className={`${BUTTON} w-11 px-0 text-lg`}
+            >
+              <span aria-hidden="true">⋯</span>
+            </button>
+            {menuOpen && (
+              <div
+                data-testid="menu-backdrop"
+                aria-hidden="true"
+                onClick={() => setMenuOpen(false)}
+                className="fixed inset-0 z-40"
+              />
+            )}
+            {menuOpen && (
+              <div
+                id={menuId}
+                onBlur={(e) => {
+                  const next = e.relatedTarget as Node | null;
+                  if (next && !e.currentTarget.contains(next)) setMenuOpen(false);
+                }}
+                className="absolute right-0 top-full z-50 mt-1 flex w-56 flex-col rounded-xl border border-fg-dark/60 bg-bg p-1 shadow-2xl"
+              >
+                <MenuAction label="Guardar compra de hoy" disabled={boughtCount === 0} onSelect={() => runFromMenu(() => startSavePurchase())} />
+                <MenuAction label="Descargar JSON" onSelect={() => runFromMenu(download)} />
+                <MenuAction label="Cargar JSON" onSelect={() => runFromMenu(openFile)} />
+                <MenuAction label="Desmarcar todos" disabled={boughtCount === 0} onSelect={() => runFromMenu(uncheckAll)} />
+              </div>
+            )}
+          </div>
+        )}
+        {loaded && (
+          <div className="hidden flex-wrap gap-2 sm:flex">
             <button type="button" onClick={download} className={BUTTON}>
               Descargar JSON
             </button>
             <button type="button" onClick={openFile} className={BUTTON}>
               Cargar JSON
+            </button>
+            <button
+              type="button"
+              disabled={boughtCount === 0}
+              onClick={(e) => startSavePurchase(e.currentTarget)}
+              className={`${BUTTON} disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-bg-dark`}
+            >
+              Guardar compra de hoy
             </button>
             <button type="button" onClick={openNew} className={PRIMARY}>
               <span aria-hidden="true">+ </span>Agregar producto
@@ -311,7 +713,7 @@ export default function ShoppingList() {
         <p className="text-fg-dark">Cargando…</p>
       ) : (
         <>
-          <section aria-label="Resumen de gasto">
+          <section aria-label="Resumen de gasto" className="hidden sm:block">
             <dl className="grid grid-cols-3 gap-2 sm:gap-3">
               <SummaryFigure
                 label="Gastado"
@@ -336,7 +738,7 @@ export default function ShoppingList() {
           </section>
 
           {items.length === 0 ? (
-            <div className="flex flex-col items-center gap-4 rounded-xl border border-dashed border-terminal-black px-4 py-10 text-center">
+            <div className="flex flex-col items-center gap-4 rounded-xl border border-dashed border-fg-dark/60 px-4 py-10 text-center">
               <p className="text-lg font-semibold">Tu lista está vacía.</p>
               <p className="text-sm text-fg-dark">
                 Agrega tu primer producto o carga una lista guardada en JSON.
@@ -354,9 +756,9 @@ export default function ShoppingList() {
             <>
               <section
                 aria-label="Filtros"
-                className="grid grid-cols-2 gap-2 rounded-xl border border-bg-highlight bg-bg-dark p-3 sm:flex sm:flex-wrap sm:items-end sm:gap-3 sm:p-4"
+                className="flex items-end gap-2 sm:flex-wrap sm:gap-3 sm:rounded-xl sm:border sm:border-bg-highlight sm:bg-bg-dark sm:p-4"
               >
-                <label className="col-span-2 flex flex-col gap-1.5 text-xs text-fg-dark sm:flex-[1_1_220px]">
+                <label className="flex min-w-0 flex-[1_1_0] flex-col gap-1.5 text-xs text-fg-dark sm:flex-[1_1_220px]">
                   <span className="sr-only sm:not-sr-only">Buscar</span>
                   <input
                     type="search"
@@ -367,84 +769,38 @@ export default function ShoppingList() {
                     className={FIELD}
                   />
                 </label>
-                <label className="flex min-w-0 flex-col gap-1.5 text-xs text-fg-dark sm:flex-[1_1_150px]">
-                  <span className="sr-only sm:not-sr-only">Categoría</span>
-                  <select
-                    value={filters.category}
-                    onChange={(e) =>
-                      updateFilters({ ...filters, category: e.target.value as Category | "" })
-                    }
-                    className={FIELD}
-                  >
-                    <option value="">Categoría: todas</option>
-                    {CATEGORIES.map((c) => (
-                      <option key={c}>{c}</option>
-                    ))}
-                  </select>
-                </label>
-                <fieldset className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 sm:col-auto">
-                  <legend className="sr-only sm:not-sr-only sm:mb-1.5 sm:text-xs sm:text-fg-dark">
-                    Frecuencia
-                  </legend>
-                  {FREQUENCIES.map((f) => (
-                    <label
-                      key={f}
-                      className="flex h-10 min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-terminal-black px-2 text-sm sm:px-3"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={filters.frequency.includes(f)}
-                        onChange={(e) =>
-                          updateFilters({
-                            ...filters,
-                            frequency: e.target.checked
-                              ? FREQUENCIES.filter((x) => x === f || filters.frequency.includes(x))
-                              : filters.frequency.filter((x) => x !== f),
-                          })
-                        }
-                        className="size-4.5 accent-blue"
-                      />
-                      {f}
-                    </label>
-                  ))}
-                </fieldset>
-                <label className="flex h-10 min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-terminal-black px-2 text-sm sm:px-3">
-                  <input
-                    type="checkbox"
-                    checked={filters.hideBought}
-                    onChange={(e) => updateFilters({ ...filters, hideBought: e.target.checked })}
-                    className="size-4.5 accent-blue"
-                  />
-                  Ocultar comprados
-                </label>
                 <button
+                  ref={filtersButton}
                   type="button"
-                  disabled={boughtCount === 0}
-                  onClick={uncheckAll}
-                  className="h-10 min-w-0 rounded-lg border border-red px-2 text-sm text-red hover:bg-red/10 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent sm:px-3.5"
+                  aria-haspopup="dialog"
+                  onClick={() => setPanelOpen(true)}
+                  className={`${BUTTON} flex-none sm:hidden`}
                 >
-                  Desmarcar todos
+                  Filtros · {activeFilters}
                 </button>
-                <div
-                  role="group"
-                  aria-label="Vista"
-                  className="col-span-2 flex gap-1 rounded-xl border border-terminal-black bg-bg p-1 sm:ml-auto"
-                >
-                  {VIEWS.map((v) => (
-                    <button
-                      key={v.value}
-                      type="button"
-                      aria-pressed={view === v.value}
-                      onClick={() => changeView(v.value)}
-                      className={`h-10 flex-1 whitespace-nowrap rounded-md px-3.5 text-sm font-semibold sm:flex-none ${
-                        view === v.value ? "bg-blue text-bg-dark" : "text-fg-dark hover:text-fg"
-                      }`}
-                    >
-                      {v.label}
-                    </button>
-                  ))}
+                <div className="hidden sm:contents">
+                  <FilterControls
+                    filters={filters}
+                    view={view}
+                    onFilters={updateFilters}
+                    onView={changeView}
+                    onUncheck={uncheckAll}
+                    boughtCount={boughtCount}
+                  />
                 </div>
               </section>
+
+              {panelOpen && (
+                <FilterPanel onClose={closePanel}>
+                  <FilterControls
+                    filters={filters}
+                    view={view}
+                    onFilters={updateFilters}
+                    onView={changeView}
+                    boughtCount={boughtCount}
+                  />
+                </FilterPanel>
+              )}
 
               {view === "shop" && (
                 <div className="flex items-center gap-3">
@@ -475,7 +831,7 @@ export default function ShoppingList() {
               )}
 
               {visible.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-terminal-black p-8 text-center text-fg-dark">
+                <p className="rounded-xl border border-dashed border-fg-dark/60 p-8 text-center text-fg-dark">
                   No hay productos con estos filtros.
                 </p>
               ) : view === "table" ? (
@@ -488,12 +844,26 @@ export default function ShoppingList() {
         </>
       )}
 
+      {loaded && items.length > 0 && (
+        <button
+          type="button"
+          onClick={openNew}
+          className={`fixed right-4 z-30 h-12 rounded-full bg-blue px-5 text-sm font-semibold text-bg-dark shadow-lg hover:bg-cyan sm:hidden ${
+            undo ? "bottom-24" : "bottom-4"
+          }`}
+        >
+          <span aria-hidden="true">+ </span>Agregar
+        </button>
+      )}
+
       <UndoToast
         message={undo ? `${undo.name} marcado` : null}
         noticeKey={undo?.key ?? 0}
         onUndo={undoToggle}
         onDismiss={() => setUndo(null)}
       />
+
+      {sameDay && <SameDayDialog todays={sameDay} onChoose={chooseSameDay} />}
 
       {editing && (
         <ItemDetail

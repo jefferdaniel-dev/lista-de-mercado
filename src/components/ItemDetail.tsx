@@ -95,24 +95,56 @@ function toCandidate(form: Form, id: string): Item {
   };
 }
 
-// Mismos límites que toItem: se prueba cada parte con toItem para dar un mensaje útil.
-function validationError(candidate: Item): string | null {
-  if (!candidate.name) return "Escribe el nombre del producto.";
-  if (toItem(candidate)) return null;
-  const noPrice = { ...candidate, price: null, discount: null };
-  if (!toItem(noPrice)) {
-    return toItem({ ...noPrice, amount: 1 })
-      ? "La cantidad debe ser un número mayor que 0 (hasta 100.000)."
-      : "El nombre y la nota admiten hasta 200 caracteres; el emoji, hasta 16.";
+type FieldName = "amount" | "price" | "discount" | "name";
+type Errors = Partial<Record<FieldName, string>>;
+// Orden en que aparecen en el formulario: el foco va al primero con error.
+const FIELD_ORDER: FieldName[] = ["amount", "price", "discount", "name"];
+
+// Mismos límites que toItem: se prueba cada parte por separado para ubicar el error en su campo.
+function validate(candidate: Item): Errors {
+  const errors: Errors = {};
+  const ok = {
+    ...candidate,
+    name: "x",
+    emoji: "🛒",
+    note: "",
+    amount: 1,
+    price: null,
+    discount: null,
+  };
+  if (!toItem({ ...ok, amount: candidate.amount })) {
+    errors.amount = "La cantidad debe ser un número mayor que 0 (hasta 100.000).";
   }
-  if (!toItem({ ...candidate, discount: null })) {
-    return "El precio debe ser un número entero en pesos (hasta $ 100.000.000).";
+  if (!toItem({ ...ok, price: candidate.price })) {
+    errors.price = "El precio debe ser un número entero en pesos (hasta $ 100.000.000).";
   }
-  return "El descuento debe estar entre 0 y 100 % o ser un valor en pesos.";
+  if (!toItem({ ...ok, discount: candidate.discount })) {
+    errors.discount = "El descuento debe estar entre 0 y 100 % o ser un valor en pesos.";
+  }
+  if (!candidate.name) errors.name = "Escribe el nombre del producto.";
+  else if (
+    !toItem({
+      ...ok,
+      name: candidate.name,
+      emoji: candidate.emoji,
+      note: candidate.note,
+    })
+  ) {
+    errors.name = "El nombre y la nota admiten hasta 200 caracteres; el emoji, hasta 16.";
+  }
+  return errors;
+}
+
+function FieldError({ id, message }: { id: string; message?: string }) {
+  return message ? (
+    <p id={id} role="alert" className="text-sm text-red">
+      {message}
+    </p>
+  ) : null;
 }
 
 const FIELD =
-  "rounded-lg border border-terminal-black bg-bg px-3 text-fg placeholder:text-comment";
+  "rounded-lg border border-fg-dark/60 bg-bg px-3 text-fg placeholder:text-fg-dark";
 const LABEL = "flex flex-col gap-1.5 text-xs text-fg-dark";
 
 function Segment({
@@ -145,12 +177,22 @@ const FOCUSABLE = "button, input, select, textarea, [href], [tabindex]:not([tabi
 
 export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelete, onClose }: Props) {
   const [form, setForm] = useState<Form>(() => toForm(item));
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Errors>({});
   const panel = useRef<HTMLDivElement>(null);
   const firstField = useRef<HTMLInputElement>(null);
   const nameField = useRef<HTMLInputElement>(null);
   const [isNew] = useState(item === null);
   const priceId = useId();
+  const baseId = useId();
+  const fieldRefs = useRef<Record<FieldName, HTMLInputElement | null>>({
+    amount: null,
+    price: null,
+    discount: null,
+    name: null,
+  });
+  const errorId = (f: FieldName) => `${baseId}-${f}-error`;
+  const invalid = (f: FieldName) =>
+    errors[f] ? ({ "aria-invalid": true, "aria-describedby": errorId(f) } as const) : {};
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -188,18 +230,22 @@ export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelet
   const isUnit = form.priceMode === "unit";
   const title = item ? `Detalle de ${item.name}` : "Agregar producto";
 
+  const [initial] = useState(() => toForm(item));
+
   function submit(event: FormEvent) {
     event.preventDefault();
-    const message = validationError(candidate);
-    const valid = message ? null : toItem(candidate);
+    const found = validate(candidate);
+    const first = FIELD_ORDER.find((f) => found[f]);
+    const valid = first ? null : toItem(candidate);
     if (!valid) {
-      setError(message ?? "Revisa los datos.");
+      setErrors(found);
+      fieldRefs.current[first ?? "name"]?.focus();
       return;
     }
-    onSave(valid);
+    // Si no tocó la casilla, gana el valor actual (puede haber cambiado desde otra pestaña).
+    onSave(item && form.bought === initial.bought ? { ...valid, bought: item.bought } : valid);
   }
 
-  const [initial] = useState(() => toForm(item));
   const dirty = (Object.keys(form) as (keyof Form)[]).some((k) => form[k] !== initial[k]);
 
   function requestClose() {
@@ -246,7 +292,7 @@ export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelet
               type="button"
               aria-label="Cerrar"
               onClick={requestClose}
-              className="flex size-11 flex-none items-center justify-center rounded-lg border border-terminal-black text-fg hover:bg-bg-highlight"
+              className="flex size-11 flex-none items-center justify-center rounded-lg border border-fg-dark/60 text-fg hover:bg-bg-highlight"
             >
               <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M15 18l-6-6 6-6" />
@@ -274,17 +320,24 @@ export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelet
               className="flex flex-col gap-3 rounded-2xl border border-bg-highlight bg-bg p-3.5"
             >
               <div className="grid grid-cols-2 gap-2">
-                <label className={LABEL}>
-                  Cantidad o peso
-                  <input
-                    ref={firstField}
-                    type="text"
-                    inputMode="decimal"
-                    value={form.amount}
-                    onChange={(e) => set("amount", e.target.value)}
-                    className={`${FIELD} h-13 bg-bg-dark text-xl font-semibold`}
-                  />
-                </label>
+                <div className="flex flex-col gap-1.5">
+                  <label className={LABEL}>
+                    Cantidad o peso
+                    <input
+                      ref={(el) => {
+                        firstField.current = el;
+                        fieldRefs.current.amount = el;
+                      }}
+                      type="text"
+                      inputMode="decimal"
+                      {...invalid("amount")}
+                      value={form.amount}
+                      onChange={(e) => set("amount", e.target.value)}
+                      className={`${FIELD} h-13 bg-bg-dark text-xl font-semibold`}
+                    />
+                  </label>
+                  <FieldError id={errorId("amount")} message={errors.amount} />
+                </div>
                 <label className={LABEL}>
                   Unidad
                   <select
@@ -304,7 +357,7 @@ export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelet
               <div
                 role="group"
                 aria-label="Cómo se cobra"
-                className="grid grid-cols-2 gap-1 rounded-lg border border-terminal-black p-1"
+                className="grid grid-cols-2 gap-1 rounded-lg border border-fg-dark/60 p-1"
               >
                 <Segment pressed={isUnit} onClick={() => set("priceMode", "unit")}>
                   Por {form.unit}
@@ -322,51 +375,63 @@ export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelet
                   </span>
                   <input
                     id={priceId}
+                    ref={(el) => {
+                      fieldRefs.current.price = el;
+                    }}
+                    {...invalid("price")}
                     type="text"
                     inputMode="numeric"
                     placeholder="0"
                     value={form.price}
                     onChange={(e) => set("price", e.target.value)}
-                    className="h-12 min-w-0 flex-1 bg-transparent text-2xl font-bold text-fg placeholder:text-comment focus-visible:outline-none"
+                    className="h-12 min-w-0 flex-1 bg-transparent text-2xl font-bold text-fg placeholder:text-fg-dark focus-visible:outline-none"
                   />
                   <span className="whitespace-nowrap text-sm text-fg-dark">
                     {isUnit ? `/ ${form.unit}` : "total"}
                   </span>
                 </span>
+                <FieldError id={errorId("price")} message={errors.price} />
               </div>
 
-              <div className="flex items-end gap-2">
-                <label className={`${LABEL} min-w-0 flex-1`}>
-                  Descuento
-                  <input
-                    type="text"
-                    inputMode={form.discountType === "pct" ? "decimal" : "numeric"}
-                    placeholder="0"
-                    value={form.discount}
-                    onChange={(e) => set("discount", e.target.value)}
-                    className={`${FIELD} h-12 w-full min-w-0 bg-bg-dark text-lg`}
-                  />
-                </label>
-                <div
-                  role="group"
-                  aria-label="Tipo de descuento"
-                  className="flex shrink-0 gap-1 rounded-lg border border-terminal-black p-1"
-                >
-                  <Segment
-                    pressed={form.discountType === "pct"}
-                    onClick={() => set("discountType", "pct")}
-                    label="En porcentaje"
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-end gap-2">
+                  <label className={`${LABEL} min-w-0 flex-1`}>
+                    Descuento
+                    <input
+                      ref={(el) => {
+                        fieldRefs.current.discount = el;
+                      }}
+                      {...invalid("discount")}
+                      type="text"
+                      inputMode={form.discountType === "pct" ? "decimal" : "numeric"}
+                      placeholder="0"
+                      value={form.discount}
+                      onChange={(e) => set("discount", e.target.value)}
+                      className={`${FIELD} h-12 w-full min-w-0 bg-bg-dark text-lg`}
+                    />
+                  </label>
+                  <div
+                    role="group"
+                    aria-label="Tipo de descuento"
+                    className="flex shrink-0 gap-1 rounded-lg border border-fg-dark/60 p-1"
                   >
-                    %
-                  </Segment>
-                  <Segment
-                    pressed={form.discountType === "amount"}
-                    onClick={() => set("discountType", "amount")}
-                    label="En pesos"
-                  >
-                    $
-                  </Segment>
+                    <Segment
+                      pressed={form.discountType === "pct"}
+                      onClick={() => set("discountType", "pct")}
+                      label="En porcentaje"
+                    >
+                      %
+                    </Segment>
+                    <Segment
+                      pressed={form.discountType === "amount"}
+                      onClick={() => set("discountType", "amount")}
+                      label="En pesos"
+                    >
+                      $
+                    </Segment>
+                  </div>
                 </div>
+                <FieldError id={errorId("discount")} message={errors.discount} />
               </div>
 
               <div className="flex flex-col gap-1.5 border-t border-bg-highlight pt-3 text-sm text-fg-dark">
@@ -398,17 +463,24 @@ export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelet
             </section>
 
             <div className="grid grid-cols-[1fr_5rem] gap-2">
-              <label className={LABEL}>
-                Nombre
-                <input
-                  ref={nameField}
-                  type="text"
-                  value={form.name}
-                  maxLength={200}
-                  onChange={(e) => set("name", e.target.value)}
-                  className={`${FIELD} h-11 min-w-0 text-base`}
-                />
-              </label>
+              <div className="flex flex-col gap-1.5">
+                <label className={LABEL}>
+                  Nombre
+                  <input
+                    ref={(el) => {
+                      nameField.current = el;
+                      fieldRefs.current.name = el;
+                    }}
+                    {...invalid("name")}
+                    type="text"
+                    value={form.name}
+                    maxLength={200}
+                    onChange={(e) => set("name", e.target.value)}
+                    className={`${FIELD} h-11 min-w-0 text-base`}
+                  />
+                </label>
+                <FieldError id={errorId("name")} message={errors.name} />
+              </div>
               <label className={LABEL}>
                 Emoji
                 <input
@@ -428,7 +500,7 @@ export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelet
                       type="button"
                       aria-label={`Usar emoji ${emoji}`}
                       onClick={() => set("emoji", emoji)}
-                      className="size-11 rounded-lg border border-terminal-black bg-bg text-xl hover:bg-bg-highlight"
+                      className="size-11 rounded-lg border border-fg-dark/60 bg-bg text-xl hover:bg-bg-highlight"
                     >
                       {emoji}
                     </button>
@@ -484,11 +556,6 @@ export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelet
           </div>
 
           <div className="flex flex-col gap-2 border-t border-bg-highlight px-4 pb-4 pt-3">
-            {error && (
-              <p role="alert" className="text-sm text-red">
-                {error}
-              </p>
-            )}
             <button
               type="submit"
               className="h-13 rounded-xl bg-blue text-base font-bold text-bg-dark hover:bg-cyan"

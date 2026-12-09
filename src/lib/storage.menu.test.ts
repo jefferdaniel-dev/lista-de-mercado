@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyMenu, withMeal } from "./menu";
-import { backupMenu, exportJson, loadMenu, parseImport, parseMenu, saveMenu } from "./storage";
+import { backupMenu, exportJson, loadMenu, loadMenuWeek, saveMenuWeek, parseImport, parseMenu, saveMenu } from "./storage";
 
 const KEY = "lista-mercado:menu";
 const BACKUP = "lista-mercado:menu-backup:";
@@ -145,5 +145,22 @@ describe("exportJson", () => {
       items: [],
       menu: { version: 1, weeks: planned },
     });
+  });
+});
+
+describe("menu week storage", () => {
+  it("defaults to week 1 when nothing is saved", () => {
+    expect(loadMenuWeek()).toBe(0);
+  });
+
+  it("saves and loads the chosen week under its own key", () => {
+    saveMenuWeek(1);
+    expect(localStorage.getItem("lista-mercado:menu-week")).toBe("1");
+    expect(loadMenuWeek()).toBe(1);
+  });
+
+  it.each(["7", "-1", "1.5", "\"1\"", "null", "{oops"])("treats %s as week 1", (raw) => {
+    localStorage.setItem("lista-mercado:menu-week", raw);
+    expect(loadMenuWeek()).toBe(0);
   });
 });

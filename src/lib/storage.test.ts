@@ -356,7 +356,7 @@ describe("parseItems estricto", () => {
   });
 
   it("exporta el tope de bytes de importación", () => {
-    expect(MAX_IMPORT_BYTES).toBe(1_000_000);
+    expect(MAX_IMPORT_BYTES).toBe(5_000_000);
   });
 });
 
