@@ -40,8 +40,7 @@ import SectionNav from "./SectionNav";
 import UndoToast from "./UndoToast";
 
 const VIEWS: { value: View; label: string }[] = [
-  { value: "table", label: "Tabla" },
-  { value: "cards", label: "Tarjetas" },
+  { value: "list", label: "Lista" },
   { value: "shop", label: "Modo compra" },
 ];
 
@@ -211,6 +210,38 @@ function FilterControls({
   );
 }
 
+// En Lista, la tabla y las tarjetas se alternan solo con CSS (640 px): display:none saca la
+// presentación oculta del árbol de accesibilidad, así que no hay controles duplicados.
+function Items({
+  items,
+  view,
+  paused,
+  onToggle,
+  onOpen,
+  onDelete,
+}: {
+  items: Item[];
+  view: View;
+  paused?: boolean;
+  onToggle: (id: string) => void;
+  onOpen: (id: string) => void;
+  onDelete: (id: string) => void;
+}) {
+  if (view === "shop") {
+    return <ItemCards paused={paused} items={items} variant="shop" onToggle={onToggle} onOpen={onOpen} />;
+  }
+  return (
+    <>
+      <div className="max-sm:hidden">
+        <ItemTable paused={paused} items={items} onToggle={onToggle} onOpen={onOpen} onDelete={onDelete} />
+      </div>
+      <div className="sm:hidden">
+        <ItemCards paused={paused} items={items} variant="cards" onToggle={onToggle} onOpen={onOpen} />
+      </div>
+    </>
+  );
+}
+
 function MenuAction({ label, disabled, onSelect }: { label: string; disabled?: boolean; onSelect: () => void }) {
   return (
     <button
@@ -333,7 +364,7 @@ export default function ShoppingList() {
   const [canSave, setCanSave] = useState(true);
   const [saveFailed, setSaveFailed] = useState(false);
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
-  const [view, setView] = useState<View>("table");
+  const [view, setView] = useState<View>("list");
   const [editing, setEditing] = useState<{ id: string | null; newId: string } | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [importStatus, setImportStatus] = useState<string | null>(null);
@@ -354,7 +385,6 @@ export default function ShoppingList() {
   // localStorage solo existe en el navegador: se lee tras montar para no romper la hidratación,
   // y nada se escribe antes de esta lectura.
   useEffect(() => {
-    const defaultView = (): View => (window.matchMedia?.("(max-width: 639px)").matches ? "cards" : "table");
     const readItems = () => {
       const stored = loadItems();
       setItems(stored.items);
@@ -363,7 +393,7 @@ export default function ShoppingList() {
     /* eslint-disable react-hooks/set-state-in-effect -- sincroniza con localStorage tras montar */
     readItems();
     setFilters(loadFilters());
-    setView(loadView(defaultView()));
+    setView(loadView());
     setLoaded(true);
     /* eslint-enable react-hooks/set-state-in-effect */
     navigator.storage?.persist?.().catch(() => {});
@@ -372,7 +402,7 @@ export default function ShoppingList() {
     const onStorage = (e: StorageEvent) => {
       if (e.key === KEYS.items) readItems();
       else if (e.key === KEYS.filters) setFilters(loadFilters());
-      else if (e.key === KEYS.view) setView(loadView(defaultView()));
+      else if (e.key === KEYS.view) setView(loadView());
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
@@ -831,7 +861,7 @@ export default function ShoppingList() {
                 </div>
               )}
 
-              {view !== "table" && (
+              {view === "shop" && (
                 <p className="text-sm text-fg-dark">
                   Toca ✓ para marcar como comprado. Toca el producto para poner precio, peso o
                   descuento.
@@ -842,10 +872,8 @@ export default function ShoppingList() {
                 <p className="rounded-xl border border-dashed border-fg-dark/60 p-8 text-center text-fg-dark">
                   {active.length === 0 ? "Todos los productos están pausados." : "No hay productos con estos filtros."}
                 </p>
-              ) : view === "table" ? (
-                <ItemTable items={visible} onToggle={toggle} onOpen={openItem} onDelete={removeFromTable} />
               ) : (
-                <ItemCards items={visible} variant={view} onToggle={toggle} onOpen={openItem} />
+                <Items items={visible} view={view} onToggle={toggle} onOpen={openItem} onDelete={removeFromTable} />
               )}
 
               {pausedVisible.length > 0 && (
@@ -861,12 +889,9 @@ export default function ShoppingList() {
                     <span aria-hidden="true">{pausedOpen ? "▴" : "▾"}</span>
                   </button>
                   <div id={pausedId} hidden={!pausedOpen} className="opacity-70">
-                    {pausedOpen &&
-                      (view === "table" ? (
-                        <ItemTable paused items={pausedVisible} onToggle={toggle} onOpen={openItem} onDelete={removeFromTable} />
-                      ) : (
-                        <ItemCards paused items={pausedVisible} variant={view} onToggle={toggle} onOpen={openItem} />
-                      ))}
+                    {pausedOpen && (
+                      <Items paused items={pausedVisible} view={view} onToggle={toggle} onOpen={openItem} onDelete={removeFromTable} />
+                    )}
                   </div>
                 </section>
               )}

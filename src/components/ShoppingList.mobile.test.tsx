@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Item } from "@/lib/types";
+import { setViewport } from "@/test-utils/viewport";
 import ShoppingList from "./ShoppingList";
 
 const KEY = "lista-mercado:items";
@@ -48,6 +49,7 @@ const openPanel = () => {
 };
 
 beforeEach(() => {
+  setViewport("narrow");
   localStorage.clear();
   store([papa, leche]);
 });
@@ -214,6 +216,23 @@ describe("botón Filtros", () => {
     expect(filtersButton()).toHaveTextContent("Filtros · 4");
   });
 
+  it("cambiar la vista no cuenta", async () => {
+    await mount();
+    const panel = openPanel();
+    fireEvent.click(panel.getByRole("button", { name: "Modo compra" }));
+    fireEvent.click(panel.getByRole("button", { name: "Listo" }));
+    expect(filtersButton()).toHaveTextContent("Filtros · 0");
+  });
+
+  it("el panel ofrece solo Lista y Modo compra", async () => {
+    await mount();
+    const panel = openPanel();
+    const names = within(panel.getByRole("group", { name: "Vista" }))
+      .getAllByRole("button")
+      .map((b) => b.textContent);
+    expect(names).toEqual(["Lista", "Modo compra"]);
+  });
+
   it("la búsqueda no cuenta", async () => {
     await mount();
     fireEvent.change(screen.getByLabelText("Buscar"), { target: { value: "pap" } });
@@ -226,7 +245,7 @@ describe("panel Filtros y vista", () => {
     await mount();
     expect(screen.getByRole("button", { name: "Leche" })).toBeInTheDocument();
     const panel = openPanel();
-    fireEvent.click(panel.getByRole("button", { name: "Tarjetas" }));
+    fireEvent.click(panel.getByRole("button", { name: "Modo compra" }));
     fireEvent.change(panel.getByLabelText("Categoría"), { target: { value: "Verduras" } });
     expect(screen.queryByRole("button", { name: "Leche" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Papa" })).toBeInTheDocument();

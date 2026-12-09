@@ -473,23 +473,39 @@ describe("filtros", () => {
 });
 
 describe("vista", () => {
-  it("default table, guarda y recupera", () => {
-    expect(loadView()).toBe("table");
-    saveView("cards");
-    expect(loadView()).toBe("cards");
+  const stored = (value: unknown) => localStorage.setItem("lista-mercado:view", JSON.stringify(value));
+
+  it("sin nada guardado devuelve list", () => {
+    expect(loadView()).toBe("list");
   });
 
-  it("acepta modo compra y un valor por defecto propio", () => {
-    expect(loadView("cards")).toBe("cards");
+  it("guarda y recupera list y shop", () => {
     saveView("shop");
     expect(loadView()).toBe("shop");
+    saveView("list");
+    expect(loadView()).toBe("list");
   });
 
-  it("valor inválido devuelve table", () => {
-    localStorage.setItem("lista-mercado:view", JSON.stringify("grid"));
-    expect(loadView()).toBe("table");
+  it.each(["table", "cards"])("lee el valor viejo %s como list", (old) => {
+    stored(old);
+    expect(loadView("shop")).toBe("list");
+  });
+
+  it("deja intacta la clave guardada al leer un valor viejo", () => {
+    stored("cards");
+    loadView();
+    expect(localStorage.getItem("lista-mercado:view")).toBe(JSON.stringify("cards"));
+  });
+
+  it("valor inválido o JSON corrupto cae al valor por defecto", () => {
+    stored("grid");
+    expect(loadView()).toBe("list");
     localStorage.setItem("lista-mercado:view", "{{");
-    expect(loadView()).toBe("table");
+    expect(loadView()).toBe("list");
+  });
+
+  it("un valor por defecto propio solo se usa si no hay nada válido", () => {
+    expect(loadView("shop")).toBe("shop");
   });
 });
 

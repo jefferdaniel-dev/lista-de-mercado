@@ -212,7 +212,8 @@ function parseFilters(data: unknown): Filters | null {
 }
 
 function parseView(data: unknown): View | null {
-  return data === "table" || data === "cards" || data === "shop" ? data : null;
+  if (data === "table" || data === "cards") return "list";
+  return data === "list" || data === "shop" ? data : null;
 }
 
 function read<T>(key: string, parse: (data: unknown) => T | null): T | null {
@@ -313,7 +314,7 @@ export const saveFilters = (filters: Filters): void => {
   write(KEYS.filters, filters);
 };
 
-export const loadView = (fallback: View = "table"): View =>
+export const loadView = (fallback: View = "list"): View =>
   read(KEYS.view, parseView) ?? fallback;
 export const saveView = (view: View): void => {
   write(KEYS.view, view);

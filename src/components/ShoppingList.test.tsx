@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyMenu, withMeal } from "@/lib/menu";
 import { MAX_IMPORT_BYTES, loadMenu, saveMenu } from "@/lib/storage";
 import type { Item } from "@/lib/types";
+import { setViewport } from "@/test-utils/viewport";
 import ShoppingList from "./ShoppingList";
 
 const KEY = "lista-mercado:items";
@@ -51,7 +52,9 @@ async function mount() {
   await screen.findByRole("region", { name: "Resumen de gasto" });
 }
 
-function setView(name: "Tabla" | "Tarjetas" | "Modo compra") {
+const showCards = () => setViewport("narrow");
+
+function setView(name: "Lista" | "Modo compra") {
   fireEvent.click(screen.getByRole("button", { name }));
 }
 
@@ -61,7 +64,7 @@ function openNewForm() {
 }
 
 function openPapaDetail() {
-  setView("Tarjetas");
+  showCards();
   fireEvent.click(screen.getByRole("button", { name: "Papa" }));
   return within(screen.getByRole("dialog", { name: "Detalle de Papa" }));
 }
@@ -128,21 +131,21 @@ describe("tabla", () => {
   it("muestra la cantidad con unidad y nota", async () => {
     store([pechuga]);
     await mount();
-    setView("Tabla");
-    expect(screen.getByText("3,5 kg · 3 pechugas")).toBeInTheDocument();
+    setView("Lista");
+    expect(within(screen.getByRole("table")).getByText("3,5 kg · 3 pechugas")).toBeInTheDocument();
   });
 
   it("muestra el precio unitario con el descuento", async () => {
     store([pechuga]);
     await mount();
-    setView("Tabla");
+    setView("Lista");
     expect(nbsp(screen.getByText(/16\.000 \/ kg/).textContent)).toBe("$ 16.000 / kg · −10 %");
   });
 
   it("muestra el total del producto", async () => {
     store([pechuga]);
     await mount();
-    setView("Tabla");
+    setView("Lista");
     const row = screen.getByRole("button", { name: "Pechuga" }).closest("tr")!;
     expect(within(row).getByText(/50\.400/)).toBeInTheDocument();
   });
@@ -150,7 +153,7 @@ describe("tabla", () => {
   it("el nombre de un producto comprado se ve tachado", async () => {
     store([{ ...papa, bought: true }]);
     await mount();
-    setView("Tabla");
+    setView("Lista");
     expect(screen.getByRole("button", { name: "Papa" })).toHaveClass("line-through");
   });
 });
@@ -159,7 +162,7 @@ describe("comprado y filtros", () => {
   it("con Ocultar comprados, marcar un producto lo quita de la vista", async () => {
     store([papa, leche]);
     await mount();
-    setView("Tabla");
+    setView("Lista");
     fireEvent.click(screen.getByLabelText("Ocultar comprados"));
     fireEvent.click(screen.getByRole("checkbox", { name: "Comprado: Papa" }));
     expect(screen.queryByRole("button", { name: "Papa" })).not.toBeInTheDocument();
@@ -168,7 +171,7 @@ describe("comprado y filtros", () => {
   it("marcar comprado persiste", async () => {
     store([papa, leche]);
     await mount();
-    setView("Tabla");
+    setView("Lista");
     fireEvent.click(screen.getByRole("checkbox", { name: "Comprado: Papa" }));
     expect(saved().find((i) => i.id === "p")?.bought).toBe(true);
   });
@@ -176,7 +179,7 @@ describe("comprado y filtros", () => {
   it("el círculo ✓ de la tarjeta refleja el estado comprado", async () => {
     store([papa]);
     await mount();
-    setView("Tarjetas");
+    showCards();
     const check = screen.getByRole("button", { name: "Comprado: Papa" });
     fireEvent.click(check);
     expect(check).toHaveAttribute("aria-pressed", "true");
@@ -185,7 +188,7 @@ describe("comprado y filtros", () => {
   it("marcar comprado mueve el valor de Por comprar a Gastado", async () => {
     store([papa, leche]);
     await mount();
-    setView("Tarjetas");
+    showCards();
     expect(summary("Por comprar")).toBe("$ 11.000");
     fireEvent.click(screen.getByRole("button", { name: "Comprado: Papa" }));
     expect([summary("Gastado"), summary("Por comprar"), summary("Total lista")]).toEqual([
@@ -213,18 +216,56 @@ describe("comprado y filtros", () => {
 });
 
 describe("vistas", () => {
-  it("la vista Tabla muestra la tabla y marca su botón", async () => {
+  it("el selector ofrece solo Lista y Modo compra", async () => {
     store([papa]);
     await mount();
-    setView("Tabla");
-    expect(screen.getByRole("table")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Tabla" })).toHaveAttribute("aria-pressed", "true");
+    const names = within(screen.getByRole("group", { name: "Vista" }))
+      .getAllByRole("button")
+      .map((b) => b.textContent);
+    expect(names).toEqual(["Lista", "Modo compra"]);
   });
 
-  it("la vista Tarjetas quita la tabla y muestra el círculo ✓", async () => {
+  it("Lista es la vista por defecto", async () => {
     store([papa]);
     await mount();
-    setView("Tarjetas");
+    expect(screen.getByRole("button", { name: "Lista" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("un valor guardado antiguo (cards) abre en Lista", async () => {
+    store([papa]);
+    localStorage.setItem("lista-mercado:view", JSON.stringify("cards"));
+    await mount();
+    expect(screen.getByRole("button", { name: "Lista" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("Lista muestra la tabla desde 640 px y la oculta por debajo", async () => {
+    store([papa]);
+    await mount();
+    const wrapper = screen.getByRole("table").closest("div[class~='max-sm:hidden']");
+    expect(wrapper).not.toBeNull();
+    expect(wrapper).not.toHaveClass("sm:hidden");
+  });
+
+  it("Lista muestra las tarjetas solo por debajo de 640 px", async () => {
+    store([papa]);
+    await mount();
+    showCards();
+    const check = screen.getByRole("button", { name: "Comprado: Papa" });
+    expect(check.closest("div[class~='sm:hidden']")).not.toBeNull();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("Lista renderiza tabla y tarjetas del mismo producto en el DOM", async () => {
+    store([papa]);
+    await mount();
+    expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(document.querySelectorAll("div[class~='sm:hidden'] > ul")).toHaveLength(1);
+  });
+
+  it("Modo compra no muestra la tabla en ningún ancho", async () => {
+    store([papa]);
+    await mount();
+    setView("Modo compra");
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Comprado: Papa" })).toBeInTheDocument();
   });
@@ -476,7 +517,7 @@ describe("detalle", () => {
   it("al guardar, el foco vuelve al producto aunque el clic no lo enfocara", async () => {
     store([papa]);
     await mount();
-    setView("Tarjetas");
+    showCards();
     const opener = screen.getByRole("button", { name: "Papa" });
     fireEvent.click(opener);
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Guardar" }));
@@ -486,7 +527,7 @@ describe("detalle", () => {
   it("con Escape, el foco vuelve al producto en la tabla aunque el clic no lo enfocara", async () => {
     store([papa]);
     await mount();
-    setView("Tabla");
+    setView("Lista");
     const opener = screen.getByRole("button", { name: "Editar Papa" });
     fireEvent.click(opener);
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
@@ -497,7 +538,7 @@ describe("detalle", () => {
     store([papa, leche]);
     await mount();
     vi.spyOn(window, "confirm").mockReturnValue(true);
-    setView("Tabla");
+    setView("Lista");
     const opener = screen.getByRole("button", { name: "Papa" });
     opener.focus();
     fireEvent.click(opener);
@@ -513,7 +554,7 @@ describe("deshacer al marcar", () => {
     store([papa, leche]);
     await mount();
     if (fakeTimers) vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    setView("Tabla");
+    setView("Lista");
     fireEvent.click(screen.getByLabelText("Ocultar comprados"));
     fireEvent.click(screen.getByRole("checkbox", { name: "Comprado: Papa" }));
   }
@@ -531,7 +572,7 @@ describe("deshacer al marcar", () => {
   it("sin el filtro no hay aviso", async () => {
     store([papa, leche]);
     await mount();
-    setView("Tabla");
+    setView("Lista");
     fireEvent.click(screen.getByRole("checkbox", { name: "Comprado: Papa" }));
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
@@ -539,7 +580,7 @@ describe("deshacer al marcar", () => {
   it("también avisa en la vista de tarjetas", async () => {
     store([papa, leche]);
     await mount();
-    setView("Tarjetas");
+    showCards();
     fireEvent.click(screen.getByLabelText("Ocultar comprados"));
     fireEvent.click(screen.getByRole("button", { name: "Comprado: Papa" }));
     expect(screen.getByRole("status")).toHaveTextContent("Papa marcado");
@@ -562,7 +603,7 @@ describe("deshacer al marcar", () => {
     store([papa, papa2]);
     await mount();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    setView("Tabla");
+    setView("Lista");
     fireEvent.click(screen.getByLabelText("Ocultar comprados"));
     fireEvent.click(screen.getAllByRole("checkbox", { name: "Comprado: Papa" })[0]);
     act(() => {
@@ -659,7 +700,7 @@ describe("eliminar desde la tabla", () => {
   it("cancelar la confirmación conserva el producto", async () => {
     store([papa, leche]);
     await mount();
-    setView("Tabla");
+    setView("Lista");
     vi.spyOn(window, "confirm").mockReturnValue(false);
     fireEvent.click(screen.getByRole("button", { name: "Eliminar Papa" }));
     expect(screen.getByRole("button", { name: "Papa" })).toBeInTheDocument();
@@ -668,7 +709,7 @@ describe("eliminar desde la tabla", () => {
   it("confirmar elimina el producto y persiste", async () => {
     store([papa, leche]);
     await mount();
-    setView("Tabla");
+    setView("Lista");
     vi.spyOn(window, "confirm").mockReturnValue(true);
     fireEvent.click(screen.getByRole("button", { name: "Eliminar Papa" }));
     expect(screen.queryByRole("button", { name: "Papa" })).not.toBeInTheDocument();
@@ -678,7 +719,7 @@ describe("eliminar desde la tabla", () => {
   it("tras eliminar, el foco vuelve al encabezado", async () => {
     store([papa, leche]);
     await mount();
-    setView("Tabla");
+    setView("Lista");
     vi.spyOn(window, "confirm").mockReturnValue(true);
     const button = screen.getByRole("button", { name: "Eliminar Papa" });
     button.focus();
@@ -992,7 +1033,7 @@ describe("guardado no disponible", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("quota");
     });
-    setView("Tabla");
+    setView("Lista");
     fireEvent.click(screen.getByRole("checkbox", { name: "Comprado: Papa" }));
     expect(screen.getByRole("alert")).toHaveTextContent(/Descarga el JSON/);
   });
@@ -1309,9 +1350,9 @@ describe("cambios desde otra pestaña", () => {
     storageEvent("lista-mercado:filters", raw("lista-mercado:filters"));
     expect(screen.getByLabelText("Buscar")).toHaveValue("pap");
     expect(screen.queryByRole("button", { name: "Leche" })).not.toBeInTheDocument();
-    localStorage.setItem("lista-mercado:view", JSON.stringify("cards"));
+    localStorage.setItem("lista-mercado:view", JSON.stringify("shop"));
     storageEvent("lista-mercado:view", raw("lista-mercado:view"));
-    expect(screen.getByRole("button", { name: "Tarjetas" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Modo compra" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("guardar el detalle conserva el comprado que llegó de otra pestaña", async () => {

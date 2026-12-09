@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Item } from "@/lib/types";
+import { setViewport } from "@/test-utils/viewport";
 import ShoppingList from "./ShoppingList";
 
 const KEY = "lista-mercado:items";
@@ -37,7 +38,8 @@ const summary = (label: string) =>
   );
 const pausedButton = (n: number) => screen.getByRole("button", { name: `Pausados (${n})` });
 const expand = (n: number) => fireEvent.click(pausedButton(n));
-const setView = (name: "Tabla" | "Tarjetas" | "Modo compra") => fireEvent.click(screen.getByRole("button", { name }));
+const showCards = () => setViewport("narrow");
+const setView = (name: "Lista" | "Modo compra") => fireEvent.click(screen.getByRole("button", { name }));
 
 async function mount() {
   render(<ShoppingList />);
@@ -194,14 +196,24 @@ describe("sección Pausados", () => {
     expect(screen.getByRole("checkbox", { name: "Comprado: Papa" })).toBeInTheDocument();
   });
 
-  it.each(["Tarjetas", "Modo compra"] as const)("en %s, el pausado no tiene botón ✓ y abre su detalle", async (view) => {
+  it.each(["Lista en pantalla angosta", "Modo compra"] as const)("en %s, el pausado no tiene botón ✓ y abre su detalle", async (view) => {
     store([papa, leche]);
     await mount();
-    setView(view);
+    if (view === "Modo compra") setView(view);
+    else showCards();
     expand(1);
     expect(screen.queryByRole("button", { name: "Comprado: Leche" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Leche" }));
     expect(screen.getByRole("dialog", { name: "Detalle de Leche" })).toBeInTheDocument();
+  });
+
+  it("en Lista, los pausados usan tabla desde 640 px y tarjetas por debajo", async () => {
+    store([papa, leche]);
+    await mount();
+    expand(1);
+    const section = pausedButton(1).parentElement!;
+    expect(section.querySelector("div[class~='max-sm:hidden'] table")).not.toBeNull();
+    expect(section.querySelector("div[class~='sm:hidden'] > ul")).not.toBeNull();
   });
 
   it("con todos pausados no dice que los filtros no encuentran nada", async () => {

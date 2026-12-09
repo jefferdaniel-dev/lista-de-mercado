@@ -172,3 +172,10 @@
 ## 2026-12-08 · T16 · Pausa coherente entre pestañas y al reactivar — done
 - Archivos: `ItemDetail.tsx` (`paused` sigue la regla de `bought` de T14; nunca pausado y comprado), `storage.ts` (`toItem` normaliza `paused:true` → `bought:false`), pruebas en `storage.test.ts` y `ShoppingList.paused.test.tsx` (cambios externos en `act`).
 - Validación: ROCK LEE comandos en verde (406 pruebas, lint, build; FAIL de cobertura descartado, ver entrada anterior), DANZO PASS.
+
+## 2026-12-08 · Commit bc53802 (T9, T15, T16) publicado en Vercel
+- El usuario eligió para T17 la opción 1: vistas "Lista" (tabla ≥640 px, tarjetas en móvil) y "Modo compra".
+
+## 2026-12-08 · T17 · Dos modos de vista: Lista y Modo compra — done
+- Archivos: `types.ts` (`View = "list" | "shop"`), `storage.ts` (`parseView` lee "table"/"cards" como "list"), `ShoppingList.tsx` (`VIEWS` con dos opciones; componente `Items`: tabla `max-sm:hidden`, tarjetas `sm:hidden`; sin `matchMedia`), `src/test-utils/viewport.ts` + `vitest.setup.ts` (simulación de ancho en jsdom), pruebas ajustadas.
+- Validación: ROCK LEE PASS (418 pruebas, lint, build), KAKASHI PASS. Navegador (build de producción en 127.0.0.1:3107, datos sintéticos borrados al final): a 375 px Lista muestra tarjetas sin desplazamiento horizontal y la vista guardada "cards" abre en Lista; el panel ofrece solo Lista y Modo compra; a 1280 px Lista muestra la tabla, también en Pausados.

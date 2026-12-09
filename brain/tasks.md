@@ -3,7 +3,7 @@
 Estados: `pending` · `in_progress` · `blocked` · `done` · `descartada`
 Responsable: **usuario** (requiere su cuenta o datos privados) · **agente** (vía `/hiruzen`).
 
-**Siguiente: T17 (vistas), pendiente de que el usuario elija.** Fase 2 (Firebase) por definir con el usuario.
+**Siguiente: pendientes menores o Fase 2, a decidir con el usuario.** Fase 2 (Firebase) por definir con el usuario.
 
 ## Fase 1 — MVP local (localStorage)
 
@@ -189,6 +189,15 @@ Criterio de aceptación:
 - Un producto nunca queda pausado y comprado a la vez: `toItem` normaliza `paused: true` a `bought: false` al cargar o importar (con prueba de que no se pierde ningún otro campo), y reactivar un pausado lo deja desmarcado.
 - Pruebas: pausa hecha en otra pestaña con el detalle abierto sobrevive a Guardar; tocar el interruptor gana; v3 con `paused:true, bought:true` carga desmarcado; reactivar deja `bought:false`. `npm run build` pasa.
 
+### T17 · Dos modos de vista: Lista y Modo compra — `done`
+Pedido del usuario (2026-12-08): revisar si sobran vistas desde la experiencia de usuario. Eligió unir Tabla y Tarjetas en "Lista" y dejar "Modo compra".
+Criterio de aceptación:
+- El selector de vista ofrece solo "Lista" y "Modo compra" (escritorio en la fila de filtros; móvil en el panel "Filtros y vista").
+- "Lista" muestra la tabla desde 640 px y las tarjetas por debajo, solo con CSS (sin `matchMedia` ni diferencia de hidratación). "Modo compra" queda como hoy.
+- `View` pasa a `"list" | "shop"`. `loadView` lee los valores guardados viejos: `"table"` y `"cards"` se leen como `"list"`; `"shop"` sigue igual; inválido → `"list"`. Por defecto `"list"` en cualquier ancho. Solo cambia la preferencia de vista; ningún producto se toca.
+- La sección "Pausados" sigue la misma regla (tabla o tarjetas según el ancho en Lista; filas de compra en Modo compra).
+- Pruebas: el selector tiene solo dos opciones; `loadView` con "table", "cards", "shop", inválido y vacío; Lista renderiza tabla y tarjetas con las clases responsive correctas; pausados en Lista. Las pruebas existentes que eligen "Tabla" o "Tarjetas" se ajustan a "Lista". `npm run build` pasa.
+
 ### Pendientes menores (anotados al cerrar T7)
 - "Descargar historial" (`/historial`) genera un archivo que "Cargar JSON" no acepta (exige `items`); hoy se restaura con el respaldo general de Mercado. Decidir: aceptar archivos solo con historial o ajustar los mensajes.
 - Ids de producto repetidos dentro de una compra importada (aviso de `key` en React).
@@ -201,6 +210,7 @@ Criterio de aceptación:
 - T14: falta prueba de que, tras un cambio externo, tocar la casilla de comprado en el detalle hace ganar el valor del usuario.
 - T9: los puntos de la mini gráfica se estiran a óvalos en móvil (`preserveAspectRatio="none"`); falta prueba de que el historial sigue al producto al renombrarlo; no se revisó a 375 px en navegador.
 - T15 (KAKASHI/DANZO, bajos): pausado y comprado (datos importados) queda con opacidad anidada 0,49 y vuelve comprado al reactivar (normalizar en `toItem` o `toForm`); guardar el detalle puede despausar lo que pausó otra pestaña (aplicar a `paused` la regla de `bought` de T14); una pestaña con el código anterior despausa al guardar (recargar pestañas tras desplegar); "Pausados (N)" desaparece si los filtros dejan 0 (¿"0 de 3"?); pruebas con más de una intención en ShoppingList.paused.test.tsx:72-80 y :104-115.
+- T17 (KAKASHI): `sm:grid-cols-[...]` en `ItemCards.tsx:21` ya no se alcanza; parámetro `fallback` de `loadView` sin uso fuera de una prueba; la simulación de ancho en pruebas (`src/test-utils/viewport.ts`) depende de que `ItemCards` tenga `ul` como raíz; pruebas con nombre que promete más de lo que verifican y un `it.each` con `if`.
 
 ## Fase 2 — Firebase (pendiente de definir con el usuario)
 - Login (Firebase Auth) y lista por usuario en Firestore; reglas que impidan leer listas ajenas.
