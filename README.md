@@ -6,7 +6,7 @@
   <img src="https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white" alt="Next.js 16">
   <img src="https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&logoColor=white" alt="TypeScript 5">
   <img src="https://img.shields.io/badge/Tailwind_CSS-4-06b6d4?logo=tailwindcss&logoColor=white" alt="Tailwind CSS 4">
-  <img src="https://img.shields.io/badge/pruebas-418_%E2%9C%93-3fb950?logo=vitest&logoColor=white" alt="418 pruebas">
+  <img src="https://img.shields.io/badge/pruebas-511_%E2%9C%93-3fb950?logo=vitest&logoColor=white" alt="511 pruebas">
   <img src="https://img.shields.io/badge/Vercel-Hobby-000000?logo=vercel&logoColor=white" alt="Vercel Hobby">
   <img src="https://img.shields.io/badge/costo-%240_%C2%B7_capa_gratuita-9d7cd8" alt="Costo: $0, capa gratuita">
 </p>

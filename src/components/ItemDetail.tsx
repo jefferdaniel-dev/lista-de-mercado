@@ -198,26 +198,33 @@ function PriceChart({ entries, label }: { entries: PriceEntry[]; label: string }
     x: PAD + (i * (W - 2 * PAD)) / (entries.length - 1),
     y: span === 0 ? H / 2 : H - PAD - ((e.unitPrice - lo) / span) * (H - 2 * PAD),
   }));
+  // La línea se estira con el ancho; los puntos son HTML aparte para que no se deformen.
   return (
-    <svg
-      role="img"
-      aria-label={label}
-      viewBox={`0 0 ${W} ${H}`}
-      className="h-14 w-full text-blue"
-      preserveAspectRatio="none"
-    >
-      <polyline
-        points={points.map((p) => `${p.x},${p.y}`).join(" ")}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinejoin="round"
-        vectorEffect="non-scaling-stroke"
-      />
+    <div role="img" aria-label={label} className="relative h-14 w-full text-blue">
+      <svg
+        aria-hidden="true"
+        viewBox={`0 0 ${W} ${H}`}
+        className="absolute inset-0 size-full"
+        preserveAspectRatio="none"
+      >
+        <polyline
+          points={points.map((p) => `${p.x},${p.y}`).join(" ")}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
       {points.map((p, i) => (
-        <circle key={i} cx={p.x} cy={p.y} r="2.5" fill="currentColor" />
+        <span
+          key={i}
+          aria-hidden="true"
+          className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current"
+          style={{ left: `${(p.x / W) * 100}%`, top: `${(p.y / H) * 100}%` }}
+        />
       ))}
-    </svg>
+    </div>
   );
 }
 

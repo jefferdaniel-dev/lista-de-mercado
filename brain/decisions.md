@@ -25,3 +25,6 @@ Agente `.claude/agents/ino.md`: recorre la app en Edge headless con datos sinté
 
 ## D19 · Todos los agentes son de Naruto (2026-12-08)
 PICCOLO → YAMATO (implementa), FURY → DANZO (seguridad), JUEZ → TSUNADE (diagnóstico; agrega la culpa PRODUCTO que HIRUZEN ya usaba). Nuevo JIRAIYA: QA funcional en el navegador, bajo pedido, como INO (D18). Las entradas anteriores del log conservan los nombres viejos.
+
+## D20 · Backend propuesto para las fases 2 y 3 (2026-12-09)
+Propuesta explicada al usuario; se confirma al definir cada fase. Fase 2: Firebase Auth y Firestore directo desde la app, con reglas de seguridad. Fase 3: rutas de servidor de Next.js (D1) y LangGraph en TypeScript. FastAPI solo si el scraping necesita Python o supera los límites gratuitos de Vercel, o si el usuario lo quiere para aprender o para su portafolio. Antes de la Fase 2 se divide `ShoppingList.tsx` (T20, aprobado por el usuario): Firestore es asíncrono, así que cambiará también la carga de las pantallas y no solo `storage.ts`.

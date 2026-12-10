@@ -122,6 +122,19 @@ describe("Historial de precio en el detalle", () => {
     ).toBeInTheDocument();
   });
 
+  it("los puntos de la gráfica son círculos HTML, no se deforman con el ancho del SVG", async () => {
+    const dialog = await openDetail(papa, [
+      buy("2026-09-01", { total: 2000 }),
+      buy("2026-10-01", { total: 2200 }),
+      buy("2026-11-01", { total: 3000 }),
+    ]);
+    const chart = within(section(dialog)!).getByRole("img");
+    expect(chart.querySelector("svg circle")).toBeNull();
+    const dots = chart.querySelectorAll("span.rounded-full");
+    expect(dots).toHaveLength(3);
+    for (const dot of dots) expect(dot).toHaveClass("size-2");
+  });
+
   it("dice que está más barato que el promedio", async () => {
     const dialog = await openDetail({ ...papa, price: 500 }, [
       buy("2026-10-01", { total: 2000 }),

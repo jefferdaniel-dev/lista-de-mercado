@@ -5,9 +5,7 @@ import { formatCOP } from "@/lib/pricing";
 import { backupHistory, historyToJson, loadHistory, saveHistory } from "@/lib/storage";
 import type { Purchase } from "@/lib/types";
 import SectionNav from "./SectionNav";
-
-const BUTTON =
-  "h-10 rounded-lg border border-fg-dark/60 bg-bg-dark px-3.5 text-sm text-fg hover:bg-bg-highlight";
+import { BUTTON, plural } from "./shared";
 
 const DATE = new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "long", year: "numeric" });
 
@@ -15,8 +13,6 @@ function readableDate(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);
   return DATE.format(new Date(y, m - 1, d));
 }
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 const purchaseLabel = (p: Purchase) =>
   `${readableDate(p.date)} (${plural(p.items.length, "producto")}, ${formatCOP(p.spent)})`;
@@ -63,8 +59,9 @@ function PurchaseRow({
       </div>
       {open && (
         <ul id={panel} className="flex flex-col divide-y divide-bg-highlight border-t border-bg-highlight px-4">
-          {purchase.items.map((item) => (
-            <li key={item.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+          {purchase.items.map((item, i) => (
+            // Una compra puede traer el mismo id de producto más de una vez.
+            <li key={`${item.id}-${i}`} className="flex items-center justify-between gap-3 py-2.5 text-sm">
               <span className="min-w-0">
                 <span aria-hidden="true">{item.emoji} </span>
                 {item.name}
@@ -93,15 +90,26 @@ export default function PurchaseHistory() {
   const [purchases, setPurchases] = useState<Purchase[]>([]);
   const [canSave, setCanSave] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    const stored = loadHistory();
+    const readHistory = () => {
+      const stored = loadHistory();
+      setPurchases(stored.purchases);
+      setCanSave(stored.canSave);
+    };
     /* eslint-disable react-hooks/set-state-in-effect -- sincroniza con localStorage tras montar */
-    setPurchases(stored.purchases);
-    setCanSave(stored.canSave);
+    readHistory();
     setLoaded(true);
     /* eslint-enable react-hooks/set-state-in-effect */
+
+    // Al volver con Atrás/Adelante el navegador puede restaurar la página de su caché con datos viejos.
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) readHistory();
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
   }, []);
 
   function remove(purchase: Purchase) {
@@ -122,12 +130,14 @@ export default function PurchaseHistory() {
       return;
     }
     setError(null);
+    setStatus(null);
     setPurchases(next);
     heading.current?.focus();
   }
 
   function download() {
-    const blob = new Blob([historyToJson(loadHistory().purchases)], { type: "application/json" });
+    const { purchases: current } = loadHistory();
+    const blob = new Blob([historyToJson(current)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -137,6 +147,8 @@ export default function PurchaseHistory() {
     link.remove();
     // Revocar en el mismo tick puede cancelar la descarga en algunos navegadores.
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setError(null);
+    setStatus(`Historial descargado: ${plural(current.length, "compra")}. Para restaurarlo, usa Cargar JSON en Mercado.`);
   }
 
   // Más reciente primero; con la misma fecha, la última guardada.
@@ -164,6 +176,12 @@ export default function PurchaseHistory() {
       {error && (
         <p role="alert" className="rounded-xl border border-red/40 bg-red/10 px-4 py-3 text-sm text-red">
           {error}
+        </p>
+      )}
+
+      {status && (
+        <p role="status" className="rounded-xl border border-green/40 bg-green/10 px-4 py-3 text-sm text-green">
+          {status}
         </p>
       )}
 

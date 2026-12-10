@@ -163,20 +163,39 @@ describe("sección Pausados", () => {
     expect(screen.queryByRole("button", { name: /^Pausados/ })).not.toBeInTheDocument();
   });
 
-  it("empieza plegada y los pausados no salen en la lista principal", async () => {
+  it("empieza plegada", async () => {
     store([papa, leche]);
     await mount();
     expect(pausedButton(1)).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByRole("button", { name: "Leche" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Papa" })).toBeInTheDocument();
   });
 
-  it("al tocarla se despliega y al volver a tocarla se pliega", async () => {
+  it("plegada, no muestra los pausados", async () => {
+    store([papa, leche]);
+    await mount();
+    expect(screen.queryByRole("button", { name: "Leche" })).not.toBeInTheDocument();
+  });
+
+  it("los pausados no salen en la lista principal", async () => {
+    store([papa, leche]);
+    await mount();
+    expand(1);
+    const [main] = screen.getAllByRole("table");
+    expect(within(main).getByRole("button", { name: "Papa" })).toBeInTheDocument();
+    expect(within(main).queryByRole("button", { name: "Leche" })).not.toBeInTheDocument();
+  });
+
+  it("al tocarla se despliega y muestra los pausados", async () => {
     store([papa, leche]);
     await mount();
     expand(1);
     expect(pausedButton(1)).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("button", { name: "Leche" })).toBeInTheDocument();
+  });
+
+  it("al volver a tocarla se pliega y oculta los pausados", async () => {
+    store([papa, leche]);
+    await mount();
+    expand(1);
     expand(1);
     expect(pausedButton(1)).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("button", { name: "Leche" })).not.toBeInTheDocument();
@@ -196,13 +215,27 @@ describe("sección Pausados", () => {
     expect(screen.getByRole("checkbox", { name: "Comprado: Papa" })).toBeInTheDocument();
   });
 
-  it.each(["Lista en pantalla angosta", "Modo compra"] as const)("en %s, el pausado no tiene botón ✓ y abre su detalle", async (view) => {
+  async function mountPausedIn(show: () => void) {
     store([papa, leche]);
     await mount();
-    if (view === "Modo compra") setView(view);
-    else showCards();
+    show();
     expand(1);
+  }
+  const showShop = () => setView("Modo compra");
+
+  it.each([
+    ["Lista en pantalla angosta", showCards],
+    ["Modo compra", showShop],
+  ])("en %s, el pausado no tiene botón ✓", async (_name, show) => {
+    await mountPausedIn(show);
     expect(screen.queryByRole("button", { name: "Comprado: Leche" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["Lista en pantalla angosta", showCards],
+    ["Modo compra", showShop],
+  ])("en %s, tocar el pausado abre su detalle", async (_name, show) => {
+    await mountPausedIn(show);
     fireEvent.click(screen.getByRole("button", { name: "Leche" }));
     expect(screen.getByRole("dialog", { name: "Detalle de Leche" })).toBeInTheDocument();
   });
@@ -214,6 +247,36 @@ describe("sección Pausados", () => {
     const section = pausedButton(1).parentElement!;
     expect(section.querySelector("div[class~='max-sm:hidden'] table")).not.toBeNull();
     expect(section.querySelector("div[class~='sm:hidden'] > ul")).not.toBeNull();
+  });
+
+  it("las dos tablas usan columnas fijas para alinearse en escritorio", async () => {
+    store([papa, leche]);
+    await mount();
+    expand(1);
+    const tables = screen.getAllByRole("table");
+    expect(tables).toHaveLength(2);
+    for (const table of tables) expect(table).toHaveClass("table-fixed");
+  });
+
+  it("las dos tablas declaran los mismos anchos de columna", async () => {
+    store([papa, leche]);
+    await mount();
+    expand(1);
+    const widths = screen
+      .getAllByRole("table")
+      .map((table) => [...table.querySelectorAll("col")].map((col) => col.className));
+    expect(widths[0]).toHaveLength(7);
+    expect(widths[1]).toEqual(widths[0]);
+  });
+
+  it("la tabla sigue desplazándose en horizontal en anchos intermedios", async () => {
+    store([papa, leche]);
+    await mount();
+    expand(1);
+    for (const table of screen.getAllByRole("table")) {
+      expect(table.parentElement).toHaveClass("overflow-x-auto");
+      expect(table.className).toMatch(/min-w-\[/);
+    }
   });
 
   it("con todos pausados no dice que los filtros no encuentran nada", async () => {
@@ -346,7 +409,7 @@ describe("filtros sobre pausados", () => {
   it("los pausados no suman a 'Filtros'", async () => {
     store([papa, leche]);
     await mount();
-    expect(screen.getByRole("button", { name: "Filtros · 0" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Filtros" })).toBeInTheDocument();
   });
 });
 

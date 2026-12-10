@@ -44,7 +44,10 @@ export default function MenuPlanner() {
   const [saveFailed, setSaveFailed] = useState(false);
   const [week, setWeek] = useState(0);
   const [day, setDay] = useState(0);
-  const [editing, setEditing] = useState<{ day: number; meal: number } | null>(null);
+  // La semana se recuerda al abrir: si otra pestaña cambia la visible, el editor sigue en la suya.
+  const [editing, setEditing] = useState<{ week: number; day: number; meal: number } | null>(null);
+  // Se calcula tras montar: la página se prerenderiza en el build y daría el día de ese momento.
+  const [today, setToday] = useState<number | null>(null);
   const [deleted, setDeleted] = useState<{ week: number; day: number; meal: number; value: Meal; key: number } | null>(null);
   const noticeCount = useRef(0);
 
@@ -59,7 +62,9 @@ export default function MenuPlanner() {
     readMenu();
     setWeek(loadMenuWeek());
     // Lunes = 0 … domingo = 6; getDay() da domingo = 0.
-    setDay((new Date().getDay() + 6) % 7);
+    const weekday = (new Date().getDay() + 6) % 7;
+    setToday(weekday);
+    setDay(weekday);
     setLoaded(true);
     /* eslint-enable react-hooks/set-state-in-effect */
 
@@ -68,8 +73,19 @@ export default function MenuPlanner() {
       if (e.key === KEYS.menu) readMenu();
       else if (e.key === KEYS.menuWeek) setWeek(loadMenuWeek());
     };
+    // Al volver con Atrás/Adelante el navegador puede restaurar la página de su caché con datos viejos.
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) {
+        readMenu();
+        setWeek(loadMenuWeek());
+      }
+    };
     window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
+    window.addEventListener("pageshow", onPageShow);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("pageshow", onPageShow);
+    };
   }, []);
 
   function write(next: Menu) {
@@ -84,16 +100,16 @@ export default function MenuPlanner() {
 
   function saveMeal(value: Meal) {
     if (!editing) return;
-    write(withMeal(menu, week, editing.day, editing.meal, value));
+    write(withMeal(menu, editing.week, editing.day, editing.meal, value));
     setDeleted(null);
     setEditing(null);
   }
 
   function deleteMeal() {
     if (!editing) return;
-    const { day: d, meal: m } = editing;
-    setDeleted({ week, day: d, meal: m, value: menu[week][d][m], key: ++noticeCount.current });
-    write(withMeal(menu, week, d, m, emptyMeal()));
+    const { week: w, day: d, meal: m } = editing;
+    setDeleted({ week: w, day: d, meal: m, value: menu[w][d][m], key: ++noticeCount.current });
+    write(withMeal(menu, w, d, m, emptyMeal()));
     setEditing(null);
   }
 
@@ -113,7 +129,7 @@ export default function MenuPlanner() {
   const open = (e: MouseEvent<HTMLButtonElement>, d: number, m: number) => {
     e.currentTarget.focus();
     setDeleted(null);
-    setEditing({ day: d, meal: m });
+    setEditing({ week, day: d, meal: m });
   };
 
   return (
@@ -163,9 +179,15 @@ export default function MenuPlanner() {
                   <th scope="col" className="w-32 text-left text-xs font-semibold text-fg-dark">
                     <span className="sr-only">Comida</span>
                   </th>
-                  {DAYS.map((d) => (
-                    <th key={d} scope="col" className="pb-1 text-sm font-bold">
+                  {DAYS.map((d, i) => (
+                    <th
+                      key={d}
+                      scope="col"
+                      aria-current={i === today ? "date" : undefined}
+                      className="pb-1 text-sm font-bold"
+                    >
                       {d}
+                      {i === today && <span className="block text-xs font-semibold text-blue">hoy</span>}
                     </th>
                   ))}
                 </tr>
@@ -212,6 +234,7 @@ export default function MenuPlanner() {
                   type="button"
                   aria-pressed={day === d}
                   aria-label={dayName}
+                  aria-current={d === today ? "date" : undefined}
                   onClick={() => setDay(d)}
                   className={`flex min-h-12 flex-col items-center justify-center rounded-lg border text-xs font-semibold ${
                     day === d
@@ -221,6 +244,7 @@ export default function MenuPlanner() {
                 >
                   <span>{SHORT_DAYS[d]}</span>
                   <span className="text-[10px]">{plannedCount([days[d]])}/5</span>
+                  {d === today && <span className="text-[10px]">hoy</span>}
                 </button>
               ))}
             </div>
@@ -262,12 +286,12 @@ export default function MenuPlanner() {
 
       {editing && (
         <MealEditor
-          key={`${week}-${editing.day}-${editing.meal}`}
-          meal={days[editing.day][editing.meal]}
+          key={`${editing.week}-${editing.day}-${editing.meal}`}
+          meal={menu[editing.week][editing.day][editing.meal]}
           mealName={MEALS[editing.meal]}
           icon={MEAL_ICONS[editing.meal]}
           dayName={DAYS[editing.day]}
-          weekLabel={WEEKS[week].label}
+          weekLabel={WEEKS[editing.week].label}
           onSave={saveMeal}
           onDelete={deleteMeal}
           onClose={() => setEditing(null)}

@@ -179,3 +179,24 @@
 ## 2026-12-08 · T17 · Dos modos de vista: Lista y Modo compra — done
 - Archivos: `types.ts` (`View = "list" | "shop"`), `storage.ts` (`parseView` lee "table"/"cards" como "list"), `ShoppingList.tsx` (`VIEWS` con dos opciones; componente `Items`: tabla `max-sm:hidden`, tarjetas `sm:hidden`; sin `matchMedia`), `src/test-utils/viewport.ts` + `vitest.setup.ts` (simulación de ancho en jsdom), pruebas ajustadas.
 - Validación: ROCK LEE PASS (418 pruebas, lint, build), KAKASHI PASS. Navegador (build de producción en 127.0.0.1:3107, datos sintéticos borrados al final): a 375 px Lista muestra tarjetas sin desplazamiento horizontal y la vista guardada "cards" abre en Lista; el panel ofrece solo Lista y Modo compra; a 1280 px Lista muestra la tabla, también en Pausados.
+
+## 2026-12-09 · T18 · Pendientes de datos y pestañas — done
+- Archivos: `ShoppingList.tsx` (`replaceHistory` para el archivo de solo historial; `editing.snapshot` y pregunta al guardar un producto eliminado en otra pestaña; `pageshow`), `PurchaseHistory.tsx` (aviso de descarga, `pageshow`, `key` con índice), `MenuPlanner.tsx` (`pageshow`), `ShoppingList.data.test.tsx` (nuevo) y pruebas de Menú e Historial.
+- El orquestador corrigió antes de validar: "Eliminar producto" no hacía nada si otra pestaña ya lo había eliminado; ahora cierra el detalle (prueba primero).
+- Validación: DANZO PASS, con 4 observaciones bajas pasadas al criterio de T19. ROCK LEE FAIL por una prueba faltante (ida y vuelta del archivo de historial). El orquestador la agregó sin pasar por TSUNADE, porque la causa era explícita y no cambiaba código de la app; ROCK LEE revalidó: PASS (443 pruebas, lint). Build en verde.
+- Sin verificar en navegador: la restauración real desde la caché de Atrás/Adelante.
+
+## 2026-12-09 · T19 · Pendientes de experiencia, accesibilidad y limpieza — done
+- Archivos: `ShoppingList.tsx` (avisos de 6 s, panel, foco, flotante), `MenuPlanner.tsx` ("hoy", editor ligado a su semana), `ItemDetail.tsx` (puntos de la gráfica), `ItemTable.tsx` (`table-fixed` y `colgroup`), `ItemCards.tsx` y `Footer.tsx` (contraste), `PurchaseHistory.tsx`, `storage.ts` (`loadView` sin `fallback`), `shared.ts` (nuevo: `plural` y `BUTTON`), `src/test-utils/contrast.ts` (nuevo) y pruebas.
+- "hoy" marca el día de la semana en la semana visible (1 o 2): el menú no tiene fechas (D13), así que no se sabe cuál de las dos es la actual.
+- Contraste calculado con los tokens: borde de tarjetas 3,93:1 (antes 1,91); pie 8,10:1 (antes 2,76).
+- Navegador (build en 127.0.0.1:3107, datos sintéticos borrados al final; 375, 1000 y 1280 px). El orquestador corrigió cuatro fallos que las pruebas no veían: en Modo compra el flotante centrado tapaba precios (ahora a la izquierda); el aviso de éxito no se veía con la lista desplazada (fijo arriba en móvil, región siempre montada); la lista saltaba arriba al guardar si el navegador no enfoca el botón al tocarlo; un nombre largo sin espacios se salía del aviso.
+- Validación: ROCK LEE y KAKASHI PASS, y PASS de nuevo tras esas correcciones (511 pruebas, lint, build).
+- Atrás/Adelante (T18): al volver se ven los datos nuevos, pero el navegador recargó la página en vez de restaurarla de su caché; ese camino solo está cubierto por pruebas con eventos simulados.
+
+## 2026-12-09 · T20 · Dividir `ShoppingList.tsx` — done
+- `ShoppingList.tsx` pasa de 1059 a 328 líneas. Nuevos: `src/hooks/` (`useShoppingData`, `useNotices`, `useBackup`, `useSavePurchase`) y `ListFilters`, `MoreMenu`, `SameDayDialog`, `SpendSummary`, `ItemsView` en `src/components/`. `shared.ts` suma `PRIMARY`, `randomId` y `today`.
+- YAMATO se cortó a mitad por el límite de uso; se retomó desde lo hecho, sin pérdida.
+- Validación: ROCK LEE PASS (511 pruebas sin modificar, lint), KAKASHI PASS, build en verde. Navegador (127.0.0.1:3107, datos sintéticos borrados al final): a 375 px marcar, guardar compra, compra del mismo día, filtros, Modo compra, Pausados y cargar historial; a 1280 px tabla y Desmarcar todos.
+- Única diferencia: si la lista se vacía y se vuelve a llenar, Pausados aparece cerrado y el panel de filtros no se reabre.
+- Para la Fase 2: los hooks importan `plural`, `randomId` y `today` desde `components/shared.ts` (mejor en `src/lib`); sin aserción de texto, desde antes, los avisos "Lista cargada", límite de compras y fallo al guardar compra o historial; `ItemDetail.tsx` sigue en 701 líneas.

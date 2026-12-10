@@ -3,7 +3,7 @@
 Estados: `pending` · `in_progress` · `blocked` · `done` · `descartada`
 Responsable: **usuario** (requiere su cuenta o datos privados) · **agente** (vía `/hiruzen`).
 
-**Siguiente: pendientes menores o Fase 2, a decidir con el usuario.** Fase 2 (Firebase) por definir con el usuario.
+**Siguiente: Fase 2 (Firebase), por definir con el usuario.**
 
 ## Fase 1 — MVP local (localStorage)
 
@@ -198,19 +198,50 @@ Criterio de aceptación:
 - La sección "Pausados" sigue la misma regla (tabla o tarjetas según el ancho en Lista; filas de compra en Modo compra).
 - Pruebas: el selector tiene solo dos opciones; `loadView` con "table", "cards", "shop", inválido y vacío; Lista renderiza tabla y tarjetas con las clases responsive correctas; pausados en Lista. Las pruebas existentes que eligen "Tabla" o "Tarjetas" se ajustan a "Lista". `npm run build` pasa.
 
-### Pendientes menores (anotados al cerrar T7)
-- "Descargar historial" (`/historial`) genera un archivo que "Cargar JSON" no acepta (exige `items`); hoy se restaura con el respaldo general de Mercado. Decidir: aceptar archivos solo con historial o ajustar los mensajes.
-- Ids de producto repetidos dentro de una compra importada (aviso de `key` en React).
-- Unificar `plural`/`BUTTON` (ShoppingList y PurchaseHistory) cuando aparezca un tercer uso.
-- T13: el panel "Filtros y vista" queda abierto si se pasa a ≥640 px; fondo sin `inert`. Faltan pruebas de cerrar el panel tocando el fondo y de la línea de resumen con lista vacía.
-- T13: `aria-controls` del menú ⋯ apunta a un id inexistente mientras está cerrado. En tarjetas, el botón del nombre mide 24 px de alto (venía de antes).
-- INO (validación final): aviso "<producto> agregado" al agregar en móvil; el flotante tapa el ✓ de la fila inferior al desplazar (¿solo "+" de 56 px o centrado?); títulos de grupo visibles en el panel de filtros; marcar "hoy" en el menú; "Filtros" sin "· 0"; mensaje de estado que no se borra; "Respaldo descargado" no menciona el historial; foco perdido tras Deshacer, tras Desmarcar todos en escritorio y al cerrar el panel tocando el fondo.
-- T14 (contraste fuera de alcance): borde de tarjetas no compradas `border-terminal-black` 1,9:1 (`ItemCards.tsx:35`); texto del pie `text-comment` ≈2,6:1 (`Footer.tsx:5`). El listener `storage` ignora `key === null` (otra pestaña hace `localStorage.clear()`).
-- T14 (DANZO, bajos): releer en `pageshow` con `persisted` (bfcache); carrera teórica recarga/clic (que `commit` relea antes de aplicar, o se resuelve con Firebase); decidir si con `!canSave`/`saveFailed` la recarga externa debe esperar; si otra pestaña elimina el producto con el detalle abierto, Guardar lo vuelve a agregar.
-- T14: falta prueba de que, tras un cambio externo, tocar la casilla de comprado en el detalle hace ganar el valor del usuario.
-- T9: los puntos de la mini gráfica se estiran a óvalos en móvil (`preserveAspectRatio="none"`); falta prueba de que el historial sigue al producto al renombrarlo; no se revisó a 375 px en navegador.
-- T15 (KAKASHI/DANZO, bajos): pausado y comprado (datos importados) queda con opacidad anidada 0,49 y vuelve comprado al reactivar (normalizar en `toItem` o `toForm`); guardar el detalle puede despausar lo que pausó otra pestaña (aplicar a `paused` la regla de `bought` de T14); una pestaña con el código anterior despausa al guardar (recargar pestañas tras desplegar); "Pausados (N)" desaparece si los filtros dejan 0 (¿"0 de 3"?); pruebas con más de una intención en ShoppingList.paused.test.tsx:72-80 y :104-115.
-- T17 (KAKASHI): `sm:grid-cols-[...]` en `ItemCards.tsx:21` ya no se alcanza; parámetro `fallback` de `loadView` sin uso fuera de una prueba; la simulación de ancho en pruebas (`src/test-utils/viewport.ts`) depende de que `ItemCards` tenga `ul` como raíz; pruebas con nombre que promete más de lo que verifican y un `it.each` con `if`.
+### T18 · Pendientes de datos y pestañas — `done`
+Pedido del usuario (2026-12-09): cerrar los pendientes menores antes de la Fase 2. Eligió: "Cargar JSON" acepta el archivo de solo historial; preguntar si el producto se eliminó en otra pestaña.
+Criterio de aceptación:
+- "Cargar JSON" acepta también el archivo de "Descargar historial" (`{ version: 1, purchases }`): confirma "¿Reemplazar el historial de compras por las N compras del archivo? La lista y el menú no cambian." (singular con 1), respalda el historial actual y reemplaza solo el historial. Cancelar, un archivo inválido o un respaldo fallido no cambian nada. Lo que descarga `/historial` vuelve a entrar igual.
+- "Descargar historial" muestra un aviso de estado: "Historial descargado: N compras. Para restaurarlo, usa Cargar JSON en Mercado."
+- Si otra pestaña elimina el producto cuyo detalle está abierto, el detalle sigue siendo el de ese producto (no cambia a "Agregar producto") y conserva lo escrito. Guardar pregunta "Este producto se eliminó en otra pestaña. ¿Agregarlo de nuevo?": sí lo agrega con el mismo `id`; no, cierra sin agregarlo.
+- Al volver con Atrás/Adelante a una página restaurada de la caché del navegador (`pageshow` con `persisted`), Mercado, Menú e Historial releen lo guardado sin escribir.
+- Una compra con ids de producto repetidos se conserva y se muestra completa, sin claves de React duplicadas.
+- Pruebas de cada punto, más dos que faltaban: tras un cambio externo, tocar la casilla de comprado en el detalle hace ganar el valor del usuario; el historial de precio sigue al producto renombrado. `npm run build` pasa.
+
+### T19 · Pendientes de experiencia, accesibilidad y limpieza — `done`
+Pedido del usuario (2026-12-09). Eligió el botón flotante centrado abajo.
+Criterio de aceptación:
+- Móvil: "+ Agregar" centrado abajo en Lista y a la izquierda en Modo compra (centrado tapaba precios), sin tapar los ✓ ni los precios al desplazar, ni el aviso de Deshacer ni el último producto.
+- Al agregar un producto aparece el aviso de estado "<nombre> agregado". Los avisos de éxito se quitan con la siguiente acción o a los 6 s; los de error se quedan hasta la siguiente acción.
+- El aviso de descarga dice "Respaldo descargado: N productos, menú e historial" cuando el archivo trae historial.
+- El botón dice "Filtros" sin filtros activos y "Filtros · N" con ellos. El panel muestra los títulos "Categoría", "Frecuencia" y "Vista".
+- El panel se cierra al pasar a ≥640 px. Cerrarlo tocando el fondo devuelve el foco a Filtros.
+- El foco no se pierde en `body` tras Deshacer ni tras Desmarcar todos en escritorio: pasa al encabezado.
+- `aria-controls` del menú ⋯ solo está mientras el menú está abierto.
+- El menú de comidas marca el día de hoy con el texto "hoy" (chip en móvil, encabezado en escritorio) y `aria-current="date"`.
+- Contraste: borde de las tarjetas ≥3:1 y texto del pie ≥4,5:1, con tokens.
+- Los puntos de la mini gráfica se ven redondos en cualquier ancho. En escritorio, las columnas de la tabla de Pausados se alinean con la principal.
+- Limpieza: `plural` y `BUTTON` en un solo lugar; sin la clase `sm:grid-cols` inalcanzable de `ItemCards` ni el parámetro `fallback` de `loadView`; pruebas señaladas por KAKASHI en T15/T17 con una intención cada una y nombre fiel.
+- De la revisión de T18 (DANZO): un archivo con `items` nunca se interpreta como solo historial, con prueba de que un respaldo general dañado no toca el historial; cargar un historial de 0 compras avisa que quedará vacío; si otra pestaña cambia la semana del menú con el editor de una comida abierto, no se pierde lo escrito y se guarda en la semana en que se abrió.
+- Pruebas de cada comportamiento, más cerrar el panel tocando el fondo y la línea de resumen con lista vacía. Verificación en navegador a 375 y 1280 px. `npm run build` pasa.
+
+### T20 · Dividir `ShoppingList.tsx` — `done`
+Pedido del usuario (2026-12-09): dividirlo antes de Firebase, sin cambiar nada de lo que se ve o hace.
+Criterio de aceptación:
+- Refactor puro: mismos textos, clases, roles, orden del DOM, foco, confirmaciones, claves y orden de respaldo y guardado.
+- Las pruebas existentes pasan sin modificarse: son el control. Solo se agregan pruebas si una pieza nueva tiene lógica sin cubrir.
+- Lógica en hooks (`src/hooks/`): `useShoppingData` (leer, sincronizar entre pestañas y guardar productos, filtros y vista), `useNotices` (avisos de éxito y error), `useBackup` (descargar y cargar JSON), `useSavePurchase` (guardar la compra y compra del mismo día).
+- Pantalla en componentes propios: filtros con su panel móvil, menú ⋯, diálogo de compra del mismo día, resumen de gasto y listado con Pausados.
+- `ShoppingList.tsx` queda como coordinador, de unas 350 líneas o menos. Cada pieza tiene una responsabilidad; sin contexto global, capas, interfaces ni dependencias nuevas.
+- La carga y el guardado de productos, filtros y vista quedan solo en `useShoppingData`, que es lo que cambiará con Firestore.
+- `npm run lint` y `npm run build` pasan. Comprobación en navegador a 375 y 1280 px.
+
+### Pendientes descartados (2026-12-09, con su razón)
+- `storage` con `key === null`: la app nunca llama `localStorage.clear()`; releer vaciaría la pantalla y conservar la copia en memoria protege los datos.
+- Carrera de milisegundos entre recarga y clic, y recarga externa con `saveFailed`: sin reproducción; Firebase reemplaza este mecanismo en la Fase 2.
+- "Pausados" desaparece si los filtros dejan 0: se mantiene, para no sumar ruido.
+- Botón del nombre de 24 px en tarjetas: toda la tarjeta abre el detalle.
+- Fondo sin `inert`: los diálogos ya tienen `aria-modal` y foco atrapado.
 
 ## Fase 2 — Firebase (pendiente de definir con el usuario)
 - Login (Firebase Auth) y lista por usuario en Firestore; reglas que impidan leer listas ajenas.

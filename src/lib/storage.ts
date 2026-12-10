@@ -314,8 +314,7 @@ export const saveFilters = (filters: Filters): void => {
   write(KEYS.filters, filters);
 };
 
-export const loadView = (fallback: View = "list"): View =>
-  read(KEYS.view, parseView) ?? fallback;
+export const loadView = (): View => read(KEYS.view, parseView) ?? "list";
 export const saveView = (view: View): void => {
   write(KEYS.view, view);
 };

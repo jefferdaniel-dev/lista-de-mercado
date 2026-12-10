@@ -488,7 +488,7 @@ describe("vista", () => {
 
   it.each(["table", "cards"])("lee el valor viejo %s como list", (old) => {
     stored(old);
-    expect(loadView("shop")).toBe("list");
+    expect(loadView()).toBe("list");
   });
 
   it("deja intacta la clave guardada al leer un valor viejo", () => {
@@ -502,10 +502,6 @@ describe("vista", () => {
     expect(loadView()).toBe("list");
     localStorage.setItem("lista-mercado:view", "{{");
     expect(loadView()).toBe("list");
-  });
-
-  it("un valor por defecto propio solo se usa si no hay nada válido", () => {
-    expect(loadView("shop")).toBe("shop");
   });
 });
 

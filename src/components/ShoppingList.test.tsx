@@ -238,7 +238,7 @@ describe("vistas", () => {
     expect(screen.getByRole("button", { name: "Lista" })).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("Lista muestra la tabla desde 640 px y la oculta por debajo", async () => {
+  it("en Lista, la tabla va en un contenedor max-sm:hidden", async () => {
     store([papa]);
     await mount();
     const wrapper = screen.getByRole("table").closest("div[class~='max-sm:hidden']");
@@ -246,7 +246,7 @@ describe("vistas", () => {
     expect(wrapper).not.toHaveClass("sm:hidden");
   });
 
-  it("Lista muestra las tarjetas solo por debajo de 640 px", async () => {
+  it("en Lista a 375 px, las tarjetas están en un contenedor sm:hidden y la tabla no se muestra", async () => {
     store([papa]);
     await mount();
     showCards();
@@ -255,7 +255,7 @@ describe("vistas", () => {
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
-  it("Lista renderiza tabla y tarjetas del mismo producto en el DOM", async () => {
+  it("Lista monta una tabla y una lista de tarjetas a la vez", async () => {
     store([papa]);
     await mount();
     expect(screen.getByRole("table")).toBeInTheDocument();
@@ -550,6 +550,9 @@ describe("detalle", () => {
 describe("deshacer al marcar", () => {
   afterEach(() => vi.useRealTimers());
 
+  // La primera región de estado es la de avisos generales; la última, la de Deshacer.
+  const undoToast = () => screen.getAllByRole("status").at(-1)!;
+
   async function hidePapa(fakeTimers = false) {
     store([papa, leche]);
     await mount();
@@ -561,12 +564,18 @@ describe("deshacer al marcar", () => {
 
   it("con Ocultar comprados avisa y Deshacer desmarca el producto", async () => {
     await hidePapa();
-    const toast = screen.getByRole("status");
+    const toast = undoToast();
     expect(toast).toHaveTextContent("Papa marcado");
     fireEvent.click(within(toast).getByRole("button", { name: "Deshacer" }));
     expect(screen.getByRole("button", { name: "Papa" })).toBeInTheDocument();
     expect(saved().find((i) => i.id === "p")?.bought).toBe(false);
-    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(undoToast()).toBeEmptyDOMElement();
+  });
+
+  it("tras Deshacer, el foco pasa al encabezado", async () => {
+    await hidePapa();
+    fireEvent.click(within(undoToast()).getByRole("button", { name: "Deshacer" }));
+    expect(screen.getByRole("heading", { name: "Lista del mercado" })).toHaveFocus();
   });
 
   it("sin el filtro no hay aviso", async () => {
@@ -574,7 +583,7 @@ describe("deshacer al marcar", () => {
     await mount();
     setView("Lista");
     fireEvent.click(screen.getByRole("checkbox", { name: "Comprado: Papa" }));
-    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(undoToast()).toBeEmptyDOMElement();
   });
 
   it("también avisa en la vista de tarjetas", async () => {
@@ -583,7 +592,7 @@ describe("deshacer al marcar", () => {
     showCards();
     fireEvent.click(screen.getByLabelText("Ocultar comprados"));
     fireEvent.click(screen.getByRole("button", { name: "Comprado: Papa" }));
-    expect(screen.getByRole("status")).toHaveTextContent("Papa marcado");
+    expect(undoToast()).toHaveTextContent("Papa marcado");
   });
 
   it("el aviso desaparece a los 5 segundos", async () => {
@@ -591,11 +600,11 @@ describe("deshacer al marcar", () => {
     act(() => {
       vi.advanceTimersByTime(4900);
     });
-    expect(screen.getByRole("status")).not.toBeEmptyDOMElement();
+    expect(undoToast()).not.toBeEmptyDOMElement();
     act(() => {
       vi.advanceTimersByTime(200);
     });
-    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(undoToast()).toBeEmptyDOMElement();
   });
 
   it("dos productos con el mismo nombre: el segundo aviso dura 5 s completos", async () => {
@@ -613,23 +622,23 @@ describe("deshacer al marcar", () => {
     act(() => {
       vi.advanceTimersByTime(3000);
     });
-    expect(screen.getByRole("status")).toHaveTextContent("Papa marcado");
+    expect(undoToast()).toHaveTextContent("Papa marcado");
     act(() => {
       vi.advanceTimersByTime(2100);
     });
-    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(undoToast()).toBeEmptyDOMElement();
   });
 
   it("el aviso desaparece al abrir el detalle de otro producto", async () => {
     await hidePapa();
     fireEvent.click(screen.getByRole("button", { name: "Leche" }));
-    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(undoToast()).toBeEmptyDOMElement();
   });
 
   it("la siguiente marca reemplaza el aviso", async () => {
     await hidePapa();
     fireEvent.click(screen.getByRole("checkbox", { name: "Comprado: Leche" }));
-    expect(screen.getByRole("status")).toHaveTextContent("Leche marcado");
+    expect(undoToast()).toHaveTextContent("Leche marcado");
   });
 });
 
@@ -744,6 +753,14 @@ describe("desmarcar todos", () => {
     ]);
   });
 
+  it("tras desmarcar en escritorio, el foco pasa al encabezado", async () => {
+    store([boughtPapa, boughtLeche]);
+    await mount();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: "Desmarcar todos" }));
+    expect(screen.getByRole("heading", { name: "Lista del mercado" })).toHaveFocus();
+  });
+
   it("tras desmarcar, el botón queda deshabilitado", async () => {
     store([boughtPapa, boughtLeche]);
     await mount();
@@ -839,6 +856,18 @@ describe("descargar JSON", () => {
     setupDownload();
     fireEvent.click(screen.getByRole("button", { name: "Descargar JSON" }));
     expect(screen.getByText("Respaldo descargado: 2 productos y menú")).toHaveAttribute("role", "status");
+  });
+
+  it("con historial guardado el aviso dice productos, menú e historial", async () => {
+    store([papa, leche]);
+    localStorage.setItem(
+      "lista-mercado:history",
+      JSON.stringify({ version: 1, purchases: [{ id: "h", date: "2026-11-03", items: [], spent: 0 }] }),
+    );
+    await mount();
+    setupDownload();
+    fireEvent.click(screen.getByRole("button", { name: "Descargar JSON" }));
+    expect(screen.getByText("Respaldo descargado: 2 productos, menú e historial")).toHaveAttribute("role", "status");
   });
 
   it("el aviso usa el singular con un producto", async () => {
@@ -1384,5 +1413,111 @@ describe("cambios desde otra pestaña", () => {
     store([papa, leche]);
     storageEvent("otra-cosa", "x");
     expect(screen.queryByRole("button", { name: "Leche" })).not.toBeInTheDocument();
+  });
+});
+
+describe("avisos de estado", () => {
+  afterEach(() => vi.useRealTimers());
+
+  async function addProduct(name: string) {
+    const form = openNewForm();
+    fireEvent.change(form.getByLabelText("Nombre"), { target: { value: name } });
+    fireEvent.click(form.getByRole("button", { name: "Guardar" }));
+  }
+
+  const advance = (ms: number) =>
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+
+  async function mountWithFakeTimers() {
+    store([papa]);
+    await mount();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  }
+
+  it("agregar un producto avisa '<nombre> agregado' como estado", async () => {
+    await mount();
+    await addProduct("Arroz");
+    expect(screen.getByText("Arroz agregado")).toHaveAttribute("role", "status");
+  });
+
+  it("editar un producto existente no muestra 'agregado'", async () => {
+    store([papa]);
+    await mount();
+    showCards();
+    fireEvent.click(screen.getByRole("button", { name: "Papa" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Guardar" }));
+    expect(screen.queryByText(/agregado$/)).not.toBeInTheDocument();
+  });
+
+  it("el aviso sigue a los 5,9 s", async () => {
+    await mountWithFakeTimers();
+    await addProduct("Arroz");
+    advance(5900);
+    expect(screen.getByText("Arroz agregado")).toBeInTheDocument();
+  });
+
+  it("el aviso desaparece a los 6 s", async () => {
+    await mountWithFakeTimers();
+    await addProduct("Arroz");
+    advance(6100);
+    expect(screen.queryByText("Arroz agregado")).not.toBeInTheDocument();
+  });
+
+  it("un aviso nuevo reinicia los 6 s", async () => {
+    await mountWithFakeTimers();
+    await addProduct("Arroz");
+    advance(4000);
+    await addProduct("Frijol");
+    advance(4000);
+    expect(screen.getByText("Frijol agregado")).toBeInTheDocument();
+  });
+
+  it("el aviso nuevo reemplaza al anterior", async () => {
+    await mount();
+    await addProduct("Arroz");
+    await addProduct("Frijol");
+    expect(screen.queryByText("Arroz agregado")).not.toBeInTheDocument();
+  });
+
+  it("la siguiente acción quita el aviso de éxito", async () => {
+    store([papa]);
+    await mount();
+    await addProduct("Arroz");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Comprado: Papa" }));
+    expect(screen.queryByText("Arroz agregado")).not.toBeInTheDocument();
+  });
+
+  it("abrir un producto quita el aviso de éxito", async () => {
+    await mount();
+    await addProduct("Arroz");
+    fireEvent.click(screen.getByRole("button", { name: "Arroz" }));
+    expect(screen.queryByText("Arroz agregado")).not.toBeInTheDocument();
+  });
+
+  it("un error no desaparece con el tiempo", async () => {
+    await mountWithFakeTimers();
+    await loadFile("{no es json");
+    advance(60_000);
+    expect(screen.getByRole("alert")).toHaveTextContent("El archivo no es válido");
+  });
+
+  it("un error se quita con la siguiente acción", async () => {
+    store([papa]);
+    await mount();
+    await loadFile("{no es json");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Comprado: Papa" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("al desmontar cancela el temporizador del aviso", async () => {
+    store([papa]);
+    const view = render(<ShoppingList />);
+    await screen.findByRole("region", { name: "Resumen de gasto" });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await addProduct("Arroz");
+    view.unmount();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

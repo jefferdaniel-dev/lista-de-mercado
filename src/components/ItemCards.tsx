@@ -18,7 +18,7 @@ export default function ItemCards({ items, variant, onToggle, onOpen, paused = f
       className={
         shop
           ? "flex flex-col overflow-hidden rounded-xl border border-bg-highlight"
-          : "grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]"
+          : "grid grid-cols-1 gap-3"
       }
     >
       {items.map((item) => (
@@ -33,7 +33,7 @@ export default function ItemCards({ items, variant, onToggle, onOpen, paused = f
               ? "bg-bg-dark opacity-70"
               : shop
                 ? "bg-bg"
-                : "border-terminal-black bg-bg-highlight/40"
+                : "border-fg-dark/60 bg-bg-highlight/40"
           } ${!shop && item.bought ? "border-bg-highlight" : ""} hover:bg-bg-highlight/60`}
         >
           <div className="flex w-full items-center gap-3">

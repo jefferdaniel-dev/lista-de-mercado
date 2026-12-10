@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Purchase } from "@/lib/types";
 import PurchaseHistory from "./PurchaseHistory";
@@ -250,5 +250,61 @@ describe("datos dañados", () => {
     });
     await mount();
     expect(screen.getByRole("alert")).toHaveTextContent(/No se pudo respaldar/);
+  });
+});
+
+describe("aviso al descargar", () => {
+  function stubDownload() {
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: () => "blob:historial" });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  }
+
+  it("dice cuántas compras bajó y cómo restaurarlas", async () => {
+    store([march, december]);
+    stubDownload();
+    await mount();
+    fireEvent.click(screen.getByRole("button", { name: "Descargar historial" }));
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Historial descargado: 2 compras. Para restaurarlo, usa Cargar JSON en Mercado.",
+    );
+  });
+
+  it("usa el singular con una sola compra", async () => {
+    store([march]);
+    stubDownload();
+    await mount();
+    fireEvent.click(screen.getByRole("button", { name: "Descargar historial" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Historial descargado: 1 compra. Para");
+  });
+});
+
+describe("ids de producto repetidos en una compra", () => {
+  it("se conserva y se muestra completa sin claves duplicadas", async () => {
+    const twice: Purchase = {
+      ...march,
+      items: [line({ name: "Papa A" }), line({ name: "Papa B" })],
+    };
+    store([twice]);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    await mount();
+    fireEvent.click(screen.getByRole("button", { name: /^3 de noviembre/ }));
+    expect(screen.getByText(/Papa A/)).toBeInTheDocument();
+    expect(screen.getByText(/Papa B/)).toBeInTheDocument();
+    expect(error).not.toHaveBeenCalled();
+  });
+});
+
+describe("volver con Atrás/Adelante a una página de la caché", () => {
+  it("relee el historial guardado sin escribir", async () => {
+    store([march]);
+    await mount();
+    store([march, december]);
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    act(() => {
+      window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+    });
+    expect(screen.getByRole("button", { name: /^8 de diciembre/ })).toBeInTheDocument();
+    expect(setItem).not.toHaveBeenCalled();
   });
 });

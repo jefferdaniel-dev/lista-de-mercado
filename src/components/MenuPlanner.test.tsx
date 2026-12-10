@@ -267,6 +267,89 @@ describe("menú abre en hoy y recuerda la semana", () => {
   });
 });
 
+describe("día de hoy", () => {
+  const todayHeader = () => within(grid()).getByRole("columnheader", { current: "date" });
+  const todayChip = () => within(within(dayView()).getByRole("group", { name: "Día" })).getByRole("button", { current: "date" });
+
+  it("el encabezado de escritorio del día de hoy dice hoy y marca aria-current", async () => {
+    setToday("2026-12-09");
+    await mount();
+    expect(todayHeader()).toHaveTextContent("Miércoles");
+    expect(todayHeader()).toHaveTextContent("hoy");
+  });
+
+  it("el chip móvil del día de hoy dice hoy y marca aria-current", async () => {
+    setToday("2026-12-09");
+    await mount();
+    expect(todayChip()).toHaveAccessibleName("Miércoles");
+    expect(todayChip()).toHaveTextContent("hoy");
+  });
+
+  it("solo un día se marca como hoy en cada vista", async () => {
+    setToday("2026-12-09");
+    await mount();
+    expect(within(grid()).getAllByText("hoy")).toHaveLength(1);
+    expect(within(dayView()).getAllByText("hoy")).toHaveLength(1);
+  });
+
+  it("el domingo se marca el último día", async () => {
+    setToday("2026-12-13");
+    await mount();
+    expect(todayHeader()).toHaveTextContent("Domingo");
+  });
+
+  it("el día de hoy se marca también en la Semana 2", async () => {
+    setToday("2026-12-09");
+    await mount();
+    fireEvent.click(screen.getByRole("button", { name: "Semana 2" }));
+    expect(todayHeader()).toHaveTextContent("Miércoles");
+  });
+
+  it("elegir otro día en el selector móvil no mueve la marca de hoy", async () => {
+    setToday("2026-12-09");
+    await mount();
+    fireEvent.click(within(screen.getByRole("group", { name: "Día" })).getByRole("button", { name: "Lunes" }));
+    expect(todayChip()).toHaveAccessibleName("Miércoles");
+  });
+});
+
+describe("editor de comida y cambio de semana desde otra pestaña", () => {
+  const otherTabPicksWeek2 = () => {
+    localStorage.setItem("lista-mercado:menu-week", JSON.stringify(1));
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: "lista-mercado:menu-week", newValue: "1" }));
+    });
+  };
+
+  it("conserva lo escrito cuando otra pestaña cambia la semana", async () => {
+    await mount();
+    const dialog = openCell("Almuerzo", "Lunes");
+    fireEvent.change(within(dialog).getByLabelText("Adultos"), { target: { value: "Sopa" } });
+    otherTabPicksWeek2();
+    expect(within(screen.getByRole("dialog")).getByLabelText("Adultos")).toHaveValue("Sopa");
+  });
+
+  it("Guardar escribe en la semana en que se abrió el editor", async () => {
+    await mount();
+    const dialog = openCell("Almuerzo", "Lunes");
+    fireEvent.change(within(dialog).getByLabelText("Adultos"), { target: { value: "Sopa" } });
+    otherTabPicksWeek2();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Guardar" }));
+    const weeks = JSON.parse(localStorage.getItem(KEY)!).weeks;
+    expect(weeks[0][0][2].adult).toBe("Sopa");
+    expect(weeks[1][0][2].adult).toBe("");
+  });
+
+  it("Borrar esta comida borra la de la semana en que se abrió el editor", async () => {
+    localStorage.setItem(KEY, JSON.stringify({ version: 1, weeks: withMeal(emptyMenu(), 0, 0, 2, { adult: "Sopa", baby: "" }) }));
+    await mount();
+    openCell("Almuerzo", "Lunes");
+    otherTabPicksWeek2();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Borrar esta comida" }));
+    expect(JSON.parse(localStorage.getItem(KEY)!).weeks[0][0][2].adult).toBe("");
+  });
+});
+
 describe("contraste", () => {
   it("+ Planear usa fg-dark", async () => {
     await mount();
@@ -316,5 +399,19 @@ describe("cambios desde otra pestaña", () => {
     const weeks = JSON.parse(localStorage.getItem(KEY)!).weeks;
     expect(weeks[0][0][2].adult).toBe("Sopa");
     expect(weeks[0][1][4].adult).toBe("Pasta");
+  });
+});
+
+describe("volver con Atrás/Adelante a una página de la caché", () => {
+  it("relee el menú guardado sin escribir", async () => {
+    await mount();
+    localStorage.setItem(KEY, JSON.stringify({ version: 1, weeks: withMeal(emptyMenu(), 0, 0, 2, { adult: "Sopa", baby: "" }) }));
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    act(() => {
+      window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+    });
+    expect(screen.getByText("1 de 35 comidas planeadas")).toBeInTheDocument();
+    expect(setItem).not.toHaveBeenCalled();
+    setItem.mockRestore();
   });
 });

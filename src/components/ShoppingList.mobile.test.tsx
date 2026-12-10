@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Item } from "@/lib/types";
 import { setViewport } from "@/test-utils/viewport";
@@ -36,7 +36,7 @@ async function mount() {
 }
 
 const moreButton = () => screen.getByRole("button", { name: "Más acciones" });
-const filtersButton = () => screen.getByRole("button", { name: /^Filtros · \d+$/ });
+const filtersButton = () => screen.getByRole("button", { name: /^Filtros( · \d+)?$/ });
 const ACTIONS = ["Guardar compra de hoy", "Descargar JSON", "Cargar JSON", "Desmarcar todos"];
 const menuBox = () => document.getElementById(moreButton().getAttribute("aria-controls") ?? "");
 const openMenu = () => {
@@ -65,11 +65,20 @@ function restore(target: object, key: string, descriptor: PropertyDescriptor | u
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   restore(URL, "createObjectURL", urlApi.createObjectURL);
   restore(URL, "revokeObjectURL", urlApi.revokeObjectURL);
 });
 
 describe("encabezado compacto", () => {
+  it("con la lista vacía muestra ceros en la línea de resumen", async () => {
+    store([]);
+    await mount();
+    expect(
+      screen.getByText((_, el) => el?.tagName === "P" && nbsp(el.textContent) === "$ 0 gastado · $ 0 falta · 0/0"),
+    ).toBeInTheDocument();
+  });
+
   it("resume gastado, falta y comprados en una sola línea", async () => {
     await mount();
     const line = screen.getByText((_, el) => el?.tagName === "P" && nbsp(el.textContent) === "$ 6.000 gastado · $ 5.000 falta · 1/2");
@@ -85,6 +94,15 @@ describe("menú ⋯", () => {
     fireEvent.click(moreButton());
     expect(moreButton()).toHaveAttribute("aria-expanded", "true");
     expect(menuBox()).toBeInTheDocument();
+  });
+
+  it("aria-controls solo está mientras el menú está abierto", async () => {
+    await mount();
+    expect(moreButton()).not.toHaveAttribute("aria-controls");
+    fireEvent.click(moreButton());
+    expect(moreButton()).toHaveAttribute("aria-controls", menuBox()!.id);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(moreButton()).not.toHaveAttribute("aria-controls");
   });
 
   it("lista las cuatro acciones como botones", async () => {
@@ -201,9 +219,15 @@ describe("menú ⋯", () => {
 });
 
 describe("botón Filtros", () => {
-  it("empieza en 0", async () => {
+  it("sin filtros activos dice solo Filtros", async () => {
     await mount();
-    expect(filtersButton()).toHaveTextContent("Filtros · 0");
+    expect(filtersButton().textContent).toBe("Filtros");
+  });
+
+  it("con un filtro activo dice Filtros · 1", async () => {
+    await mount();
+    fireEvent.click(openPanel().getByLabelText("Ocultar comprados"));
+    expect(filtersButton().textContent).toBe("Filtros · 1");
   });
 
   it("cuenta categoría, cada frecuencia y Ocultar comprados", async () => {
@@ -221,7 +245,7 @@ describe("botón Filtros", () => {
     const panel = openPanel();
     fireEvent.click(panel.getByRole("button", { name: "Modo compra" }));
     fireEvent.click(panel.getByRole("button", { name: "Listo" }));
-    expect(filtersButton()).toHaveTextContent("Filtros · 0");
+    expect(filtersButton().textContent).toBe("Filtros");
   });
 
   it("el panel ofrece solo Lista y Modo compra", async () => {
@@ -236,7 +260,7 @@ describe("botón Filtros", () => {
   it("la búsqueda no cuenta", async () => {
     await mount();
     fireEvent.change(screen.getByLabelText("Buscar"), { target: { value: "pap" } });
-    expect(filtersButton()).toHaveTextContent("Filtros · 0");
+    expect(filtersButton().textContent).toBe("Filtros");
   });
 });
 
@@ -272,6 +296,107 @@ describe("panel Filtros y vista", () => {
     expect(panel.getByRole("button", { name: "Listo" })).toHaveFocus();
   });
 
+  it("muestra el título Categoría", async () => {
+    await mount();
+    expect(openPanel().getByText("Categoría", { selector: "span" })).not.toHaveClass("sr-only");
+  });
+
+  it("muestra el título Frecuencia", async () => {
+    await mount();
+    expect(openPanel().getByText("Frecuencia", { selector: "legend" })).not.toHaveClass("sr-only");
+  });
+
+  it("muestra el título Vista", async () => {
+    await mount();
+    expect(openPanel().getByText("Vista", { selector: "span" })).not.toHaveClass("sr-only");
+  });
+
+  it("el grupo Vista conserva su nombre accesible", async () => {
+    await mount();
+    expect(openPanel().getByRole("group", { name: "Vista" })).toBeInTheDocument();
+  });
+
+  it("tocar el fondo lo cierra", async () => {
+    await mount();
+    openPanel();
+    fireEvent.click(screen.getByRole("dialog", { name: "Filtros y vista" }).parentElement!);
+    expect(screen.queryByRole("dialog", { name: "Filtros y vista" })).not.toBeInTheDocument();
+  });
+
+  it("tocar el fondo devuelve el foco a Filtros", async () => {
+    await mount();
+    openPanel();
+    fireEvent.click(screen.getByRole("dialog", { name: "Filtros y vista" }).parentElement!);
+    expect(filtersButton()).toHaveFocus();
+  });
+
+  it("tocar dentro del panel no lo cierra", async () => {
+    await mount();
+    fireEvent.click(openPanel().getByRole("heading", { name: "Filtros y vista" }));
+    expect(screen.getByRole("dialog", { name: "Filtros y vista" })).toBeInTheDocument();
+  });
+
+  describe("al pasar a 640 px o más", () => {
+    function mockMatchMedia() {
+      let listener: ((e: { matches: boolean }) => void) | undefined;
+      const query = {
+        matches: false,
+        addEventListener: vi.fn((_: string, l: typeof listener) => {
+          listener = l;
+        }),
+        removeEventListener: vi.fn(),
+      };
+      vi.stubGlobal("matchMedia", vi.fn(() => query));
+      return { query, change: (matches: boolean) => act(() => listener?.({ matches })) };
+    }
+
+    it("el panel abierto se cierra", async () => {
+      const media = mockMatchMedia();
+      await mount();
+      openPanel();
+      media.change(true);
+      expect(screen.queryByRole("dialog", { name: "Filtros y vista" })).not.toBeInTheDocument();
+    });
+
+    it("el panel sigue abierto si el ancho sigue por debajo", async () => {
+      const media = mockMatchMedia();
+      await mount();
+      openPanel();
+      media.change(false);
+      expect(screen.getByRole("dialog", { name: "Filtros y vista" })).toBeInTheDocument();
+    });
+
+    it("escucha el ancho de 640 px", async () => {
+      const media = mockMatchMedia();
+      await mount();
+      openPanel();
+      expect(window.matchMedia).toHaveBeenCalledWith("(min-width: 640px)");
+      expect(media.query.addEventListener).toHaveBeenCalledWith("change", expect.any(Function));
+    });
+
+    it("quita el listener al cerrar el panel", async () => {
+      const media = mockMatchMedia();
+      await mount();
+      fireEvent.click(openPanel().getByRole("button", { name: "Listo" }));
+      expect(media.query.removeEventListener).toHaveBeenCalledWith("change", expect.any(Function));
+    });
+
+    it("quita el listener al desmontar", async () => {
+      const media = mockMatchMedia();
+      const view = render(<ShoppingList />);
+      await screen.findByRole("region", { name: "Resumen de gasto" });
+      openPanel();
+      view.unmount();
+      expect(media.query.removeEventListener).toHaveBeenCalledWith("change", expect.any(Function));
+    });
+  });
+
+  it("sin matchMedia el panel se abre y se cierra sin romper", async () => {
+    await mount();
+    fireEvent.click(openPanel().getByRole("button", { name: "Listo" }));
+    expect(screen.queryByRole("dialog", { name: "Filtros y vista" })).not.toBeInTheDocument();
+  });
+
   it("Escape lo cierra y devuelve el foco a Filtros", async () => {
     await mount();
     openPanel();
@@ -289,6 +414,66 @@ describe("panel Filtros y vista", () => {
 });
 
 describe("botón flotante", () => {
+  it("va centrado abajo y deja pasar los toques a los lados", async () => {
+    await mount();
+    const wrapper = screen.getByRole("button", { name: "Agregar" }).parentElement!;
+    expect(wrapper).toHaveClass("fixed", "inset-x-0", "justify-center", "pointer-events-none");
+  });
+
+  it("en Modo compra va a la izquierda, porque los precios llegan hasta el centro", async () => {
+    localStorage.setItem("lista-mercado:view", JSON.stringify("shop"));
+    await mount();
+    const wrapper = screen.getByRole("button", { name: "Agregar" }).parentElement!;
+    expect(wrapper).toHaveClass("justify-start");
+  });
+
+  it("la región de avisos ya está montada antes del primer aviso", async () => {
+    await mount();
+    expect(screen.getAllByRole("status").some((s) => s.classList.contains("sr-only"))).toBe(true);
+  });
+
+  it("el aviso de éxito queda fijo arriba, visible con la lista desplazada", async () => {
+    await mount();
+    fireEvent.click(screen.getByRole("button", { name: "Agregar" }));
+    const form = within(screen.getByRole("dialog"));
+    fireEvent.change(form.getByLabelText("Nombre"), { target: { value: "Arepas" } });
+    fireEvent.click(form.getByRole("button", { name: "Guardar" }));
+    expect(screen.getByText("Arepas agregado")).toHaveClass("max-sm:fixed", "max-sm:top-4");
+  });
+
+  it("al guardar, el foco vuelve al botón aunque el navegador no lo enfoque al tocarlo", async () => {
+    await mount();
+    const add = screen.getByRole("button", { name: "Agregar" });
+    fireEvent.click(add);
+    const form = within(screen.getByRole("dialog"));
+    fireEvent.change(form.getByLabelText("Nombre"), { target: { value: "Arepas" } });
+    fireEvent.click(form.getByRole("button", { name: "Guardar" }));
+    expect(add).toHaveFocus();
+  });
+
+  it("solo el botón recibe toques", async () => {
+    await mount();
+    expect(screen.getByRole("button", { name: "Agregar" })).toHaveClass("pointer-events-auto");
+  });
+
+  it("sin aviso de Deshacer queda abajo", async () => {
+    await mount();
+    expect(screen.getByRole("button", { name: "Agregar" }).parentElement).toHaveClass("bottom-4");
+  });
+
+  it("con el aviso de Deshacer sube para no taparlo", async () => {
+    await mount();
+    fireEvent.click(openPanel().getByLabelText("Ocultar comprados"));
+    fireEvent.click(screen.getByRole("button", { name: "Listo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Comprado: Leche" }));
+    expect(screen.getByRole("button", { name: "Agregar" }).parentElement).toHaveClass("bottom-24");
+  });
+
+  it("la página deja espacio al final para que no tape el último producto", async () => {
+    await mount();
+    expect(screen.getByRole("main")).toHaveClass("pb-40");
+  });
+
   it("abre el alta de un producto", async () => {
     await mount();
     fireEvent.click(screen.getByRole("button", { name: "Agregar" }));

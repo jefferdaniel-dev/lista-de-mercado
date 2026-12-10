@@ -15,7 +15,17 @@ const HEAD = "border-b border-bg-highlight px-4 py-3 font-semibold";
 export default function ItemTable({ items, onToggle, onOpen, onDelete, paused = false }: Props) {
   return (
     <div className="relative overflow-x-auto rounded-xl border border-bg-highlight bg-bg-dark">
-      <table className="w-full min-w-[860px] border-collapse text-sm">
+      <table className="w-full min-w-[58rem] table-fixed border-collapse text-sm">
+        {/* Anchos fijos: la tabla de Pausados es otra tabla y debe alinear sus columnas con la principal. */}
+        <colgroup>
+          <col />
+          <col className="w-[6.5rem]" />
+          <col className="w-32" />
+          <col className="w-36" />
+          <col className="w-[7.5rem]" />
+          <col className="w-32" />
+          <col className="w-28" />
+        </colgroup>
         <thead>
           <tr className="text-left text-xs uppercase tracking-wide text-fg-dark">
             <th scope="col" className={HEAD}>Producto</th>
@@ -42,7 +52,7 @@ export default function ItemTable({ items, onToggle, onOpen, onDelete, paused = 
                     e.currentTarget.focus();
                     onOpen(item.id);
                   }}
-                  className={`inline-flex min-h-10 items-center text-left hover:text-cyan ${
+                  className={`inline-flex min-h-10 max-w-full items-center text-left [overflow-wrap:anywhere] hover:text-cyan ${
                     item.bought
                       ? "text-fg-dark line-through"
                       : "text-fg underline decoration-terminal-black underline-offset-4"
@@ -70,7 +80,7 @@ export default function ItemTable({ items, onToggle, onOpen, onDelete, paused = 
               <td className={`${CELL} text-right`}>
                 <span className="flex flex-col items-end gap-0.5">
                   <Price item={item} />
-                  <span className="whitespace-nowrap text-xs text-fg-dark">
+                  <span className="text-xs text-fg-dark">
                     {unitPriceLabel(item)}
                   </span>
                 </span>
