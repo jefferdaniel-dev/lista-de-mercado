@@ -3,7 +3,7 @@
 Estados: `pending` · `in_progress` · `blocked` · `done` · `descartada`
 Responsable: **usuario** (requiere su cuenta o datos privados) · **agente** (vía `/hiruzen`).
 
-**Siguiente:** decidir con el usuario si se suben T25, T26 y T28 (rama `bienvenida-barriga-llena`); luego T27 (configuración del hogar) y Firebase (T21 a T24).
+**Siguiente:** diseñar T29 en el canvas (celular más cómodo, prioritaria) y que el usuario elija; luego su criterio. Después T27 (configuración del hogar) y Firebase (T21 a T24).
 
 ## Fase 1 — MVP local (localStorage)
 
@@ -266,6 +266,14 @@ Criterio de aceptación:
 5. Al eliminar una categoría con productos se elige a cuál pasan, con el conteo a la vista ("3 productos pasan a…"). Sin productos se elimina directo. Renombrar cambia la categoría de sus productos. El filtro activo se ajusta solo. El historial no cambia: guarda el nombre que tenía cada producto al comprarlo.
 6. En el detalle del producto, el selector de Categoría muestra la lista en su orden y termina en "+ Nueva categoría", que crea una y la deja elegida. Un producto nuevo empieza en "Otros", o en la primera categoría si "Otros" no existe.
 7. Filtros, tabla, tarjetas y Modo compra muestran las categorías nuevas. Accesible y responsive, con tokens del tema.
+
+### T29 · Celular más cómodo — `pending` · PRIORITARIA (pedido del usuario, 2026-12-10)
+Pedido del usuario: (1) el menú "⋯" y el encabezado se pierden en el celular; deberían ir arriba junto a los filtros. (2) Encabezado fijo en el celular. (3) "No lo compro por ahora" con un color distinto (amarillo/naranja) para que se note que pausa. (4) El botón de agregar: ¿a la izquierda?, ¿un "+" que al tocarlo agregue?
+Arreglo urgente ya hecho (2026-12-10): el "⋯" se queda en la fila del título y su menú dentro de la pantalla (ver log). Lo demás se planea **con diseño**: opciones en el canvas de diseño (celular, con letra normal y grande) para que el usuario elija antes de escribir el criterio. Visto en la prueba: con letra grande las pestañas Mercado/Menú/Historial se salen por la derecha; incluirlo en el diseño.
+Evaluación de UX (orquestador; punto de partida para el diseño):
+1 y 2. Una barra fija arriba en el celular con buscador, Filtros y "⋯" en una sola fila; "⋯" a la derecha, donde la gente busca el menú de más opciones. El título, el resumen y las pestañas Mercado/Menú/Historial siguen desplazándose para no comerse la pantalla; al bajar, la barra muestra una línea corta con "falta $…" para no perder el total. Barra baja (≤ 56 px). En computador no cambia. Causa confirmada con captura del usuario (2026-12-10): el resumen del celular creció en T28 ("· N sin precio") y, con la letra grande del teléfono, el encabezado (`flex-wrap` en `ShoppingList.tsx:171`) baja el "⋯" a otra fila a la izquierda; el panel del menú se abre alineado a la derecha del botón (`MoreMenu.tsx:83`, `right-0`) y queda cortado fuera de la pantalla. Es un error, no solo diseño: las opciones del menú no se pueden leer. Criterio extra: el panel nunca sale de la pantalla, con cualquier tamaño de letra.
+3. "No lo compro por ahora" como interruptor: apagado neutro; encendido en amarillo (token `yellow`, tinte de fondo y borde), con ícono ⏸ y una línea "No cuenta en los totales ni en la compra". El color acompaña al texto y al ícono, no los reemplaza (accesible para quien no distingue colores). La etiqueta "Pausado" en la sección Pausados usa el mismo amarillo.
+4. Botón redondo "+" de 56 px abajo a la derecha (patrón conocido de agregar en apps móviles), con `aria-label="Agregar producto"`. Hoy va a la izquierda en Modo compra para no tapar precios; con el relleno inferior actual ya no los tapa, así que va siempre a la derecha, sobre la barra "Terminar y guardar compra". Riesgo: solo ícono se entiende un poco menos la primera vez; la lista vacía mantiene el botón con texto "+ Agregar producto".
 
 ### T27 · Configuración del hogar — `pending` (propuesta por aprobar)
 - Botón de configuración con: número de adultos, niños y bebés, y tamaño de porción por adulto. Hoy el código no guarda cantidades: solo hay dos campos fijos por comida, "Adultos" y "Bebé · opcional".
