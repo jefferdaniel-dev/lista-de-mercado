@@ -27,7 +27,7 @@ const item = (over: Partial<Item>): Item => ({
 const papa = item({ id: "p", name: "Papa", emoji: "🥔", amount: 2, unit: "kg", price: 3000, category: "Verduras", bought: true });
 const leche = item({ id: "l", name: "Leche", price: 5000, priceMode: "total", frequency: "Quincenal" });
 
-const store = (items: Item[]) => localStorage.setItem(KEY, JSON.stringify({ version: 3, items }));
+const store = (items: Item[]) => localStorage.setItem(KEY, JSON.stringify({ version: 4, items }));
 const nbsp = (text: string | null | undefined) => text?.replace(/\s/g, " ");
 
 async function mount() {
@@ -37,7 +37,7 @@ async function mount() {
 
 const moreButton = () => screen.getByRole("button", { name: "Más acciones" });
 const filtersButton = () => screen.getByRole("button", { name: /^Filtros( · \d+)?$/ });
-const ACTIONS = ["Guardar compra de hoy", "Descargar JSON", "Cargar JSON", "Desmarcar todos"];
+const ACTIONS = ["Guardar compra de hoy", "Guardar copia de seguridad", "Restaurar copia", "Desmarcar todos"];
 const menuBox = () => document.getElementById(moreButton().getAttribute("aria-controls") ?? "");
 const openMenu = () => {
   fireEvent.click(moreButton());
@@ -45,7 +45,7 @@ const openMenu = () => {
 };
 const openPanel = () => {
   fireEvent.click(filtersButton());
-  return within(screen.getByRole("dialog", { name: "Filtros y vista" }));
+  return within(screen.getByRole("dialog", { name: "Filtros" }));
 };
 
 beforeEach(() => {
@@ -119,7 +119,7 @@ describe("menú ⋯", () => {
     const menu = openMenu();
     expect(menu.getByRole("button", { name: "Guardar compra de hoy" })).toBeDisabled();
     expect(menu.getByRole("button", { name: "Desmarcar todos" })).toBeDisabled();
-    expect(menu.getByRole("button", { name: "Descargar JSON" })).toBeEnabled();
+    expect(menu.getByRole("button", { name: "Guardar copia de seguridad" })).toBeEnabled();
   });
 
   it("se cierra al salir con Tab de la última opción", async () => {
@@ -132,11 +132,11 @@ describe("menú ⋯", () => {
   it("no se cierra si el foco pasa a otra opción ni si relatedTarget es null", async () => {
     await mount();
     const menu = openMenu();
-    fireEvent.blur(menu.getByRole("button", { name: "Descargar JSON" }), {
-      relatedTarget: menu.getByRole("button", { name: "Cargar JSON" }),
+    fireEvent.blur(menu.getByRole("button", { name: "Guardar copia de seguridad" }), {
+      relatedTarget: menu.getByRole("button", { name: "Restaurar copia" }),
     });
     expect(menuBox()).toBeInTheDocument();
-    fireEvent.blur(menu.getByRole("button", { name: "Descargar JSON" }), { relatedTarget: null });
+    fireEvent.blur(menu.getByRole("button", { name: "Guardar copia de seguridad" }), { relatedTarget: null });
     expect(menuBox()).toBeInTheDocument();
   });
 
@@ -191,28 +191,28 @@ describe("menú ⋯", () => {
     const d = new Date();
     const pad = (n: number) => String(n).padStart(2, "0");
     const date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-    localStorage.setItem(HISTORY, JSON.stringify({ version: 1, purchases: [{ id: "h", date, items: [], spent: 0 }] }));
+    localStorage.setItem(HISTORY, JSON.stringify({ version: 2, purchases: [{ id: "h", date, items: [], spent: 0 }] }));
     await mount();
     fireEvent.click(openMenu().getByRole("button", { name: "Guardar compra de hoy" }));
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
     expect(moreButton()).toHaveFocus();
   });
 
-  it("Descargar JSON genera el respaldo", async () => {
+  it("Guardar copia de seguridad genera el respaldo", async () => {
     const createObjectURL = vi.fn().mockReturnValue("blob:x");
     Object.defineProperty(URL, "createObjectURL", { value: createObjectURL, configurable: true });
     Object.defineProperty(URL, "revokeObjectURL", { value: vi.fn(), configurable: true });
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     await mount();
-    fireEvent.click(openMenu().getByRole("button", { name: "Descargar JSON" }));
+    fireEvent.click(openMenu().getByRole("button", { name: "Guardar copia de seguridad" }));
     expect(createObjectURL).toHaveBeenCalled();
     expect(menuBox()).not.toBeInTheDocument();
   });
 
-  it("Cargar JSON abre el selector de archivos", async () => {
+  it("Restaurar copia abre el selector de archivos", async () => {
     await mount();
     const click = vi.spyOn(screen.getByLabelText("Archivo JSON"), "click");
-    fireEvent.click(openMenu().getByRole("button", { name: "Cargar JSON" }));
+    fireEvent.click(openMenu().getByRole("button", { name: "Restaurar copia" }));
     expect(click).toHaveBeenCalled();
     expect(menuBox()).not.toBeInTheDocument();
   });
@@ -234,24 +234,21 @@ describe("botón Filtros", () => {
     await mount();
     const panel = openPanel();
     fireEvent.change(panel.getByLabelText("Categoría"), { target: { value: "Verduras" } });
-    fireEvent.click(panel.getByLabelText("Semanal"));
-    fireEvent.click(panel.getByLabelText("Quincenal"));
+    fireEvent.click(panel.getByLabelText("Cada semana"));
+    fireEvent.click(panel.getByLabelText("Cada 15 días"));
     fireEvent.click(panel.getByLabelText("Ocultar comprados"));
     expect(filtersButton()).toHaveTextContent("Filtros · 4");
   });
 
   it("cambiar la vista no cuenta", async () => {
     await mount();
-    const panel = openPanel();
-    fireEvent.click(panel.getByRole("button", { name: "Modo compra" }));
-    fireEvent.click(panel.getByRole("button", { name: "Listo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Modo compra" }));
     expect(filtersButton().textContent).toBe("Filtros");
   });
 
-  it("el panel ofrece solo Lista y Modo compra", async () => {
+  it("el selector de vista ofrece solo Lista y Modo compra, sin abrir el panel", async () => {
     await mount();
-    const panel = openPanel();
-    const names = within(panel.getByRole("group", { name: "Vista" }))
+    const names = within(screen.getByRole("group", { name: "Vista" }))
       .getAllByRole("button")
       .map((b) => b.textContent);
     expect(names).toEqual(["Lista", "Modo compra"]);
@@ -264,12 +261,12 @@ describe("botón Filtros", () => {
   });
 });
 
-describe("panel Filtros y vista", () => {
+describe("panel Filtros", () => {
   it("aplica los filtros al instante", async () => {
     await mount();
     expect(screen.getByRole("button", { name: "Leche" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Modo compra" }));
     const panel = openPanel();
-    fireEvent.click(panel.getByRole("button", { name: "Modo compra" }));
     fireEvent.change(panel.getByLabelText("Categoría"), { target: { value: "Verduras" } });
     expect(screen.queryByRole("button", { name: "Leche" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Papa" })).toBeInTheDocument();
@@ -285,14 +282,14 @@ describe("panel Filtros y vista", () => {
     await mount();
     const panel = openPanel();
     panel.getByRole("button", { name: "Listo" }).focus();
-    fireEvent.keyDown(screen.getByRole("dialog", { name: "Filtros y vista" }), { key: "Tab" });
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "Filtros" }), { key: "Tab" });
     expect(panel.getByLabelText("Categoría")).toHaveFocus();
   });
 
   it("atrapa el foco: Shift+Tab desde el primer control va a Listo", async () => {
     await mount();
     const panel = openPanel();
-    fireEvent.keyDown(screen.getByRole("dialog", { name: "Filtros y vista" }), { key: "Tab", shiftKey: true });
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "Filtros" }), { key: "Tab", shiftKey: true });
     expect(panel.getByRole("button", { name: "Listo" })).toHaveFocus();
   });
 
@@ -306,34 +303,30 @@ describe("panel Filtros y vista", () => {
     expect(openPanel().getByText("Frecuencia", { selector: "legend" })).not.toHaveClass("sr-only");
   });
 
-  it("muestra el título Vista", async () => {
+  it("no trae el selector de vista: ese vive junto al buscador", async () => {
     await mount();
-    expect(openPanel().getByText("Vista", { selector: "span" })).not.toHaveClass("sr-only");
-  });
-
-  it("el grupo Vista conserva su nombre accesible", async () => {
-    await mount();
-    expect(openPanel().getByRole("group", { name: "Vista" })).toBeInTheDocument();
+    expect(openPanel().queryByRole("group", { name: "Vista" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("group", { name: "Vista" })).toHaveLength(1);
   });
 
   it("tocar el fondo lo cierra", async () => {
     await mount();
     openPanel();
-    fireEvent.click(screen.getByRole("dialog", { name: "Filtros y vista" }).parentElement!);
-    expect(screen.queryByRole("dialog", { name: "Filtros y vista" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("dialog", { name: "Filtros" }).parentElement!);
+    expect(screen.queryByRole("dialog", { name: "Filtros" })).not.toBeInTheDocument();
   });
 
   it("tocar el fondo devuelve el foco a Filtros", async () => {
     await mount();
     openPanel();
-    fireEvent.click(screen.getByRole("dialog", { name: "Filtros y vista" }).parentElement!);
+    fireEvent.click(screen.getByRole("dialog", { name: "Filtros" }).parentElement!);
     expect(filtersButton()).toHaveFocus();
   });
 
   it("tocar dentro del panel no lo cierra", async () => {
     await mount();
-    fireEvent.click(openPanel().getByRole("heading", { name: "Filtros y vista" }));
-    expect(screen.getByRole("dialog", { name: "Filtros y vista" })).toBeInTheDocument();
+    fireEvent.click(openPanel().getByRole("heading", { name: "Filtros" }));
+    expect(screen.getByRole("dialog", { name: "Filtros" })).toBeInTheDocument();
   });
 
   describe("al pasar a 640 px o más", () => {
@@ -355,7 +348,7 @@ describe("panel Filtros y vista", () => {
       await mount();
       openPanel();
       media.change(true);
-      expect(screen.queryByRole("dialog", { name: "Filtros y vista" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("dialog", { name: "Filtros" })).not.toBeInTheDocument();
     });
 
     it("el panel sigue abierto si el ancho sigue por debajo", async () => {
@@ -363,7 +356,7 @@ describe("panel Filtros y vista", () => {
       await mount();
       openPanel();
       media.change(false);
-      expect(screen.getByRole("dialog", { name: "Filtros y vista" })).toBeInTheDocument();
+      expect(screen.getByRole("dialog", { name: "Filtros" })).toBeInTheDocument();
     });
 
     it("escucha el ancho de 640 px", async () => {
@@ -394,21 +387,21 @@ describe("panel Filtros y vista", () => {
   it("sin matchMedia el panel se abre y se cierra sin romper", async () => {
     await mount();
     fireEvent.click(openPanel().getByRole("button", { name: "Listo" }));
-    expect(screen.queryByRole("dialog", { name: "Filtros y vista" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Filtros" })).not.toBeInTheDocument();
   });
 
   it("Escape lo cierra y devuelve el foco a Filtros", async () => {
     await mount();
     openPanel();
-    fireEvent.keyDown(screen.getByRole("dialog", { name: "Filtros y vista" }), { key: "Escape" });
-    expect(screen.queryByRole("dialog", { name: "Filtros y vista" })).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "Filtros" }), { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Filtros" })).not.toBeInTheDocument();
     expect(filtersButton()).toHaveFocus();
   });
 
   it("Listo lo cierra y devuelve el foco a Filtros", async () => {
     await mount();
     fireEvent.click(openPanel().getByRole("button", { name: "Listo" }));
-    expect(screen.queryByRole("dialog", { name: "Filtros y vista" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Filtros" })).not.toBeInTheDocument();
     expect(filtersButton()).toHaveFocus();
   });
 });

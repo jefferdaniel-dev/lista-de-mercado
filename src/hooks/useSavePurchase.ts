@@ -50,7 +50,7 @@ export function useSavePurchase({
     notices.clearStatus();
     const history = loadHistory();
     if (!history.canSave) {
-      notices.showError("No se pudo respaldar el historial guardado, así que no se guardó la compra. Descarga el JSON antes de seguir.");
+      notices.showError("No se pudo respaldar el historial guardado, así que no se guardó la compra. Guarda una copia de seguridad antes de seguir.");
       return;
     }
     notices.clearError();
@@ -65,7 +65,7 @@ export function useSavePurchase({
     if (choice === "cancel") return;
     const history = loadHistory();
     if (!history.canSave) {
-      notices.showError("No se pudo respaldar el historial guardado, así que no se guardó la compra. Descarga el JSON antes de seguir.");
+      notices.showError("No se pudo respaldar el historial guardado, así que no se guardó la compra. Guarda una copia de seguridad antes de seguir.");
       return;
     }
     savePurchase(history.purchases, choice);

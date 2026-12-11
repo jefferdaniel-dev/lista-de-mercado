@@ -22,12 +22,14 @@ export default function MoreMenu({
   onDownload,
   onOpenFile,
   onUncheck,
+  onCategories,
 }: {
   boughtCount: number;
   onSavePurchase: () => void;
   onDownload: () => void;
   onOpenFile: () => void;
   onUncheck: () => void;
+  onCategories: () => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const moreButton = useRef<HTMLButtonElement>(null);
@@ -81,8 +83,9 @@ export default function MoreMenu({
           className="absolute right-0 top-full z-50 mt-1 flex w-56 flex-col rounded-xl border border-fg-dark/60 bg-bg p-1 shadow-2xl"
         >
           <MenuAction label="Guardar compra de hoy" disabled={boughtCount === 0} onSelect={() => runFromMenu(onSavePurchase)} />
-          <MenuAction label="Descargar JSON" onSelect={() => runFromMenu(onDownload)} />
-          <MenuAction label="Cargar JSON" onSelect={() => runFromMenu(onOpenFile)} />
+          <MenuAction label="Guardar copia de seguridad" onSelect={() => runFromMenu(onDownload)} />
+          <MenuAction label="Restaurar copia" onSelect={() => runFromMenu(onOpenFile)} />
+          <MenuAction label="Categorías" onSelect={() => runFromMenu(onCategories)} />
           <MenuAction label="Desmarcar todos" disabled={boughtCount === 0} onSelect={() => runFromMenu(onUncheck)} />
         </div>
       )}

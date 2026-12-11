@@ -47,7 +47,7 @@ describe("history storage", () => {
 
   it("saves with its own version and loads the same purchases", () => {
     expect(saveHistory([purchase()])).toBe(true);
-    expect(JSON.parse(localStorage.getItem(KEY) ?? "null").version).toBe(1);
+    expect(JSON.parse(localStorage.getItem(KEY) ?? "null").version).toBe(2);
     expect(loadHistory()).toEqual({ purchases: [purchase()], canSave: true });
   });
 
@@ -69,7 +69,7 @@ describe("history storage", () => {
 
   it("keeps the valid purchases, drops the invalid ones and backs up the original", () => {
     const text = JSON.stringify({
-      version: 1,
+      version: 2,
       purchases: [
         purchase(),
         purchase({ id: "c2", date: "mañana" }),
@@ -85,7 +85,7 @@ describe("history storage", () => {
 
   it("drops a purchase with an invalid product", () => {
     const bad = purchase({ items: [{ ...purchase().items[0], unit: "libras" as never }] });
-    localStorage.setItem(KEY, JSON.stringify({ version: 1, purchases: [bad] }));
+    localStorage.setItem(KEY, JSON.stringify({ version: 2, purchases: [bad] }));
     expect(loadHistory().purchases).toEqual([]);
     expect(backups()).toHaveLength(1);
   });
@@ -101,12 +101,12 @@ describe("history storage", () => {
   it("backs up the current purchases on demand", () => {
     expect(backupHistory([purchase()])).toBe(true);
     expect(backups().map((k) => JSON.parse(localStorage.getItem(k) ?? "null"))).toEqual([
-      { version: 1, purchases: [purchase()] },
+      { version: 2, purchases: [purchase()] },
     ]);
   });
 
   it("historyToJson writes the versioned format", () => {
-    expect(JSON.parse(historyToJson([purchase()]))).toEqual({ version: 1, purchases: [purchase()] });
+    expect(JSON.parse(historyToJson([purchase()]))).toEqual({ version: 2, purchases: [purchase()] });
   });
 });
 
@@ -142,12 +142,12 @@ describe("history limits", () => {
 
 describe("parseHistory", () => {
   it("accepts the versioned format", () => {
-    expect(parseHistory({ version: 1, purchases: [purchase()] })).toEqual([purchase()]);
+    expect(parseHistory({ version: 2, purchases: [purchase()] })).toEqual([purchase()]);
   });
 
   it("rejects a file with any invalid purchase", () => {
-    expect(parseHistory({ version: 1, purchases: [purchase(), { id: "x" }] })).toBeNull();
-    expect(parseHistory({ version: 2, purchases: [] })).toBeNull();
+    expect(parseHistory({ version: 2, purchases: [purchase(), { id: "x" }] })).toBeNull();
+    expect(parseHistory({ version: 3, purchases: [] })).toBeNull();
     expect(parseHistory([])).toBeNull();
   });
 });
@@ -161,17 +161,17 @@ describe("general backup with history", () => {
   });
 
   it("parseImport returns the history when it is valid", () => {
-    const data = { ...items, history: { version: 1, purchases: [purchase()] } };
+    const data = { ...items, history: { version: 2, purchases: [purchase()] } };
     expect(parseImport(data)?.history).toEqual([purchase()]);
   });
 
   it("parseImport rejects the file when its history is invalid", () => {
-    expect(parseImport({ ...items, history: { version: 1, purchases: [{ id: "x" }] } })).toBeNull();
+    expect(parseImport({ ...items, history: { version: 2, purchases: [{ id: "x" }] } })).toBeNull();
   });
 
   it("exportJson includes the saved history", () => {
     saveHistory([purchase()]);
-    expect(JSON.parse(exportJson([])).history).toEqual({ version: 1, purchases: [purchase()] });
+    expect(JSON.parse(exportJson([])).history).toEqual({ version: 2, purchases: [purchase()] });
   });
 
   it("exportJson has no history field when there are no purchases", () => {

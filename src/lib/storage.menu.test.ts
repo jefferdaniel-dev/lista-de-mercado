@@ -1,3 +1,4 @@
+import { DEFAULT_CATEGORIES } from "./categories";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyMenu, withMeal } from "./menu";
 import { backupMenu, exportJson, loadMenu, loadMenuWeek, saveMenuWeek, parseImport, parseMenu, saveMenu } from "./storage";
@@ -141,9 +142,10 @@ describe("exportJson", () => {
   it("includes the items and the saved menu", () => {
     saveMenu(planned);
     expect(JSON.parse(exportJson([]))).toEqual({
-      version: 3,
+      version: 4,
       items: [],
       menu: { version: 1, weeks: planned },
+      categories: { version: 1, categories: DEFAULT_CATEGORIES },
     });
   });
 });

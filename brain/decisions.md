@@ -28,3 +28,21 @@ PICCOLO → YAMATO (implementa), FURY → DANZO (seguridad), JUEZ → TSUNADE (d
 
 ## D20 · Backend propuesto para las fases 2 y 3 (2026-12-09)
 Propuesta explicada al usuario; se confirma al definir cada fase. Fase 2: Firebase Auth y Firestore directo desde la app, con reglas de seguridad. Fase 3: rutas de servidor de Next.js (D1) y LangGraph en TypeScript. FastAPI solo si el scraping necesita Python o supera los límites gratuitos de Vercel, o si el usuario lo quiere para aprender o para su portafolio. Antes de la Fase 2 se divide `ShoppingList.tsx` (T20, aprobado por el usuario): Firestore es asíncrono, así que cambiará también la carga de las pantallas y no solo `storage.ts`.
+
+## D21 · Fase 2: cuentas, listas compartidas y control de acceso (aprobado por el usuario, 2026-12-09)
+Confirma la parte de Fase 2 de D20 y reemplaza "una lista por usuario".
+- **Una sola base (Firestore, plan Spark).** `users/{uid}` (nombre, correo, `status`: `pending` | `approved` | `blocked`, `role`: `user` | `admin`), `config/access` (`registrationOpen`) y `lists/{listId}` (dueño y miembros) con productos, menú e historial. Cada producto es un documento, para que dos personas marquen a la vez sin pisarse.
+- **Los permisos viven en las reglas de Firestore**, no en la pantalla: solo entra a una lista su dueño y sus miembros, y solo si están aprobados. Nadie puede cambiar su propio `status` ni `role`.
+- **Entrar solo con Google; la cuenta es opcional.** Sin cuenta la app funciona como hoy, en `localStorage`.
+- **Acceso por aprobación.** Quien entra por primera vez queda pendiente hasta que un administrador lo apruebe; mientras tanto usa `localStorage`.
+- **Interruptor de registro (pedido del usuario).** Abierto: se aceptan solicitudes nuevas, que quedan pendientes. Cerrado: nadie nuevo puede registrarse, tampoco con enlace de invitación, y solo guarda en `localStorage`; quienes ya estaban aprobados siguen entrando. Si `config/access` no existe, cuenta como cerrado. Google puede confirmar la identidad de alguien aunque el registro esté cerrado, pero las reglas no le dan acceso a datos.
+- **Compartir.** El dueño invita con un enlace y puede quitar personas. Se comparten juntos lista, menú e historial.
+- **Datos actuales.** Al entrar aprobado por primera vez, la app pregunta si sube lo de ese navegador, con respaldo antes (D4). Nunca borra la copia local por su cuenta.
+- **Sin internet** se puede seguir marcando; se sincroniza al volver la señal.
+- **Administración.** Solo administradores: aprobar, bloquear, nombrar administrador y abrir o cerrar el registro. No muestra listas ajenas, aunque el dueño del proyecto puede verlas en la consola de Firebase. El primer administrador se marca a mano en la consola.
+
+## D22 · Login primero, con "Usar sin cuenta" (pedido del usuario, 2026-12-10)
+Ajusta D21. Lo primero que se abre es el login: Google o correo y contraseña (Firebase guarda las cuentas). "Usar sin cuenta" guarda solo en `localStorage`, nunca en la base de datos, y muestra un aviso que lo explica. Con cuenta aprobada se guarda en la base. Primero se hace la pantalla con un usuario de prueba, en una rama aparte y sin publicar: ese login no protege nada. Los diseños A, B y C se descartaron. La app se llamará "Barriga Llena" (elegido por el usuario; falta revisar marca y dominio). Bienvenida: un osito café propio, no Bubu y Dudu, que tienen dueño; mira la nevera vacía, piensa la lista, pasa con el carrito lleno y queda cocinando. La historia corre una vez y respeta la opción de reducir movimiento.
+
+## D23 · Categorías nuevas y editables (pedido del usuario, 2026-12-10)
+Doce categorías de fábrica, basadas en el menú de Jumbo Colombia y la CCIF 2018 del DANE; "Nevera" se descarta porque dice dónde se guarda algo, no qué es. La categoría deja de ser una lista fija del código: el usuario agrega, renombra, ordena y elimina, y la lista vive en `storage.ts` y en el respaldo. Los nombres viejos se convierten con migración; "Nevera" queda como categoría propia para que el usuario decida. El historial conserva el nombre de la categoría al momento de comprar.

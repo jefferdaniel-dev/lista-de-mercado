@@ -86,10 +86,10 @@ export default function ItemTable({ items, onToggle, onOpen, onDelete, paused = 
                 </span>
               </td>
               <td className={CELL}>
-                <Tag label={item.frequency} />
+                <Tag frequency={item.frequency} />
               </td>
               <td className={CELL}>
-                <Tag label={item.category} />
+                <Tag category={item.category} />
               </td>
               <td className={`${CELL} whitespace-nowrap text-right`}>
                 <button

@@ -42,8 +42,8 @@ const buy = (date: string, over: Partial<PurchaseItem> = {}): Purchase => ({
 });
 
 async function openDetail(item: Item, purchases: Purchase[]) {
-  localStorage.setItem("lista-mercado:items", JSON.stringify({ version: 3, items: [item] }));
-  localStorage.setItem("lista-mercado:history", JSON.stringify({ version: 1, purchases }));
+  localStorage.setItem("lista-mercado:items", JSON.stringify({ version: 4, items: [item] }));
+  localStorage.setItem("lista-mercado:history", JSON.stringify({ version: 2, purchases }));
   render(<ShoppingList />);
   await screen.findByRole("region", { name: "Resumen de gasto" });
   fireEvent.click(screen.getByRole("button", { name: "Papa" }));
@@ -70,7 +70,7 @@ describe("Historial de precio en el detalle", () => {
   });
 
   it("no aparece al agregar un producto nuevo", async () => {
-    localStorage.setItem("lista-mercado:history", JSON.stringify({ version: 1, purchases: [buy("2026-11-01")] }));
+    localStorage.setItem("lista-mercado:history", JSON.stringify({ version: 2, purchases: [buy("2026-11-01")] }));
     render(<ShoppingList />);
     await screen.findByRole("region", { name: "Resumen de gasto" });
     fireEvent.click(screen.getAllByRole("button", { name: /Agregar producto/ })[0]);

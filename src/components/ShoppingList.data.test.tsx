@@ -49,10 +49,10 @@ const purchase = (id: string, date = "2026-11-03"): Purchase => ({
   spent: 6000,
 });
 
-const store = (items: Item[]) => localStorage.setItem(KEY, JSON.stringify({ version: 3, items }));
+const store = (items: Item[]) => localStorage.setItem(KEY, JSON.stringify({ version: 4, items }));
 const saved = (): Item[] => JSON.parse(localStorage.getItem(KEY) ?? "null").items;
 const storeHistory = (purchases: Purchase[]) =>
-  localStorage.setItem(HISTORY, JSON.stringify({ version: 1, purchases }));
+  localStorage.setItem(HISTORY, JSON.stringify({ version: 2, purchases }));
 const savedHistory = (): Purchase[] => JSON.parse(localStorage.getItem(HISTORY) ?? "null").purchases;
 const backupKeys = () => Object.keys(localStorage).filter((k) => k.startsWith(HISTORY_BACKUP));
 
@@ -78,7 +78,7 @@ async function loadFile(content: string) {
   });
 }
 
-const historyFile = (purchases: unknown[]) => JSON.stringify({ version: 1, purchases });
+const historyFile = (purchases: unknown[]) => JSON.stringify({ version: 2, purchases });
 
 beforeEach(() => localStorage.clear());
 afterEach(() => {
@@ -155,7 +155,7 @@ describe("cargar el archivo de solo historial", () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     await loadFile(historyFile([purchase("a")]));
     const [key] = backupKeys();
-    expect(JSON.parse(localStorage.getItem(key) ?? "null")).toEqual({ version: 1, purchases: old });
+    expect(JSON.parse(localStorage.getItem(key) ?? "null")).toEqual({ version: 2, purchases: old });
   });
 
   it("cancelar no cambia nada", async () => {

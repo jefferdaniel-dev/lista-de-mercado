@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { CATEGORIES, FREQUENCIES, type Category, type Filters, type View } from "@/lib/types";
+import { FREQUENCIES, FREQUENCY_LABELS, type Filters, type View } from "@/lib/types";
 import { BUTTON, PRIMARY } from "./shared";
 
 const VIEWS: { value: View; label: string }[] = [
@@ -13,34 +13,31 @@ const FIELD = "h-10 rounded-lg border border-fg-dark/60 bg-bg px-3 text-sm text-
 
 function FilterControls({
   filters,
-  view,
+  categories,
   onFilters,
-  onView,
   onUncheck,
   boughtCount,
   titled = false,
 }: {
   filters: Filters;
-  view: View;
+  categories: string[];
   onFilters: (next: Filters) => void;
-  onView: (next: View) => void;
   onUncheck?: () => void;
   boughtCount: number;
   // En el panel móvil los títulos se ven; en escritorio solo Categoría y Frecuencia.
   titled?: boolean;
 }) {
-  const viewId = useId();
   return (
     <>
       <label className="flex min-w-0 flex-col gap-1.5 text-xs text-fg-dark sm:flex-[1_1_150px]">
         <span className={titled ? "" : "sr-only sm:not-sr-only"}>Categoría</span>
         <select
           value={filters.category}
-          onChange={(e) => onFilters({ ...filters, category: e.target.value as Category | "" })}
+          onChange={(e) => onFilters({ ...filters, category: e.target.value })}
           className={FIELD}
         >
           <option value="">Categoría: todas</option>
-          {CATEGORIES.map((c) => (
+          {categories.map((c) => (
             <option key={c}>{c}</option>
           ))}
         </select>
@@ -73,7 +70,7 @@ function FilterControls({
               }
               className="size-4.5 accent-blue"
             />
-            {f}
+            {FREQUENCY_LABELS[f]}
           </label>
         ))}
       </fieldset>
@@ -96,31 +93,37 @@ function FilterControls({
           Desmarcar todos
         </button>
       )}
-      <div className="col-span-2 flex flex-col gap-1.5 sm:ml-auto">
-        <span id={viewId} className={titled ? "text-xs text-fg-dark" : "sr-only"}>
-          Vista
-        </span>
-        <div
-          role="group"
-          aria-labelledby={viewId}
-          className="flex gap-1 rounded-xl border border-fg-dark/60 bg-bg p-1"
-        >
-          {VIEWS.map((v) => (
-            <button
-              key={v.value}
-              type="button"
-              aria-pressed={view === v.value}
-              onClick={() => onView(v.value)}
-              className={`h-10 flex-1 whitespace-nowrap rounded-md px-3.5 text-sm font-semibold sm:flex-none ${
-                view === v.value ? "bg-blue text-bg-dark" : "text-fg-dark hover:text-fg"
-              }`}
-            >
-              {v.label}
-            </button>
-          ))}
-        </div>
-      </div>
     </>
+  );
+}
+
+function ViewToggle({ view, onView }: { view: View; onView: (next: View) => void }) {
+  const viewId = useId();
+  return (
+    <div className="flex w-full flex-col gap-1.5 sm:ml-auto sm:w-auto">
+      <span id={viewId} className="sr-only">
+        Vista
+      </span>
+      <div
+        role="group"
+        aria-labelledby={viewId}
+        className="flex gap-1 rounded-xl border border-fg-dark/60 bg-bg p-1"
+      >
+        {VIEWS.map((v) => (
+          <button
+            key={v.value}
+            type="button"
+            aria-pressed={view === v.value}
+            onClick={() => onView(v.value)}
+            className={`h-10 flex-1 whitespace-nowrap rounded-md px-3.5 text-sm font-semibold sm:flex-none ${
+              view === v.value ? "bg-blue text-bg-dark" : "text-fg-dark hover:text-fg"
+            }`}
+          >
+            {v.label}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -160,7 +163,7 @@ function FilterPanel({ onClose, children }: { onClose: () => void; children: Rea
         }}
       >
         <h2 id={titleId} className="text-lg font-bold">
-          Filtros y vista
+          Filtros
         </h2>
         <div className="grid grid-cols-2 gap-2">{children}</div>
         <button type="button" onClick={onClose} className={PRIMARY}>
@@ -173,6 +176,7 @@ function FilterPanel({ onClose, children }: { onClose: () => void; children: Rea
 
 export default function ListFilters({
   filters,
+  categories,
   view,
   onFilters,
   onView,
@@ -180,6 +184,7 @@ export default function ListFilters({
   boughtCount,
 }: {
   filters: Filters;
+  categories: string[];
   view: View;
   onFilters: (next: Filters) => void;
   onView: (next: View) => void;
@@ -212,7 +217,7 @@ export default function ListFilters({
     <>
       <section
         aria-label="Filtros"
-        className="flex items-end gap-2 sm:flex-wrap sm:gap-3 sm:rounded-xl sm:border sm:border-bg-highlight sm:bg-bg-dark sm:p-4"
+        className="flex flex-wrap items-end gap-2 sm:gap-3 sm:rounded-xl sm:border sm:border-bg-highlight sm:bg-bg-dark sm:p-4"
       >
         <label className="flex min-w-0 flex-[1_1_0] flex-col gap-1.5 text-xs text-fg-dark sm:flex-[1_1_220px]">
           <span className="sr-only sm:not-sr-only">Buscar</span>
@@ -237,22 +242,21 @@ export default function ListFilters({
         <div className="hidden sm:contents">
           <FilterControls
             filters={filters}
-            view={view}
+            categories={categories}
             onFilters={onFilters}
-            onView={onView}
             onUncheck={onUncheck}
             boughtCount={boughtCount}
           />
         </div>
+        <ViewToggle view={view} onView={onView} />
       </section>
 
       {panelOpen && (
         <FilterPanel onClose={closePanel}>
           <FilterControls
             filters={filters}
-            view={view}
+            categories={categories}
             onFilters={onFilters}
-            onView={onView}
             boughtCount={boughtCount}
             titled
           />

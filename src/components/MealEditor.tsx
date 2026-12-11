@@ -35,6 +35,13 @@ export default function MealEditor({ meal, mealName, icon, dayName, weekLabel, o
     };
   }, []);
 
+  const dirty = adult !== meal.adult || baby !== meal.baby;
+
+  function requestClose() {
+    if (dirty && !window.confirm("¿Descartar los cambios?")) return;
+    onClose();
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault();
     onSave({ adult: adult.trim(), baby: baby.trim() });
@@ -43,7 +50,7 @@ export default function MealEditor({ meal, mealName, icon, dayName, weekLabel, o
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === "Escape") {
       event.stopPropagation();
-      onClose();
+      requestClose();
       return;
     }
     if (event.key !== "Tab" || !panel.current) return;
@@ -64,7 +71,7 @@ export default function MealEditor({ meal, mealName, icon, dayName, weekLabel, o
 
   return (
     <>
-      <div aria-hidden="true" className="fixed inset-0 z-40 bg-bg-dark/70" onClick={onClose} />
+      <div aria-hidden="true" className="fixed inset-0 z-40 bg-bg-dark/70" onClick={requestClose} />
       <div
         ref={panel}
         role="dialog"
@@ -78,7 +85,7 @@ export default function MealEditor({ meal, mealName, icon, dayName, weekLabel, o
             <button
               type="button"
               aria-label="Cerrar"
-              onClick={onClose}
+              onClick={requestClose}
               className="flex size-11 flex-none items-center justify-center rounded-lg border border-fg-dark/60 text-fg hover:bg-bg-highlight"
             >
               <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

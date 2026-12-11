@@ -58,7 +58,7 @@ export default function ItemCards({ items, variant, onToggle, onOpen, paused = f
               </div>
               <div className="flex flex-wrap items-center gap-2 text-sm text-fg-dark">
                 <span>{quantityLabel(item)}</span>
-                {shop && <Tag label={item.category} />}
+                {shop && <Tag category={item.category} />}
               </div>
             </div>
             {!paused && (
@@ -73,8 +73,8 @@ export default function ItemCards({ items, variant, onToggle, onOpen, paused = f
           {!shop && (
             <div className="flex w-full items-center justify-between gap-2">
               <div className="flex flex-wrap gap-1.5">
-                <Tag label={item.frequency} />
-                <Tag label={item.category} />
+                <Tag frequency={item.frequency} />
+                <Tag category={item.category} />
               </div>
               <Price item={item} />
             </div>
