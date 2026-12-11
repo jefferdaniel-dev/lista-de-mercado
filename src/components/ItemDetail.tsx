@@ -1,15 +1,15 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject, type KeyboardEvent } from "react";
+import { defaultCategory } from "@/lib/categories";
 import { suggestEmojis } from "@/lib/emoji";
 import { formatCOP, itemTotal } from "@/lib/pricing";
 import { priceHistory, type PriceEntry, type PriceHistory } from "@/lib/priceHistory";
 import { loadHistory, toItem } from "@/lib/storage";
 import {
-  CATEGORIES,
   FREQUENCIES,
+  FREQUENCY_LABELS,
   UNITS,
-  type Category,
   type Frequency,
   type Item,
   type PriceMode,
@@ -21,6 +21,9 @@ import { CheckCircle, formatAmount } from "./itemParts";
 type Props = {
   item: Item | null;
   newId: string;
+  categories: string[];
+  // Devuelve el error de validación, o null si creó la categoría.
+  onAddCategory: (name: string) => string | null;
   fallbackFocus: RefObject<HTMLElement | null>;
   onSave: (item: Item) => void;
   onDelete: (id: string) => void;
@@ -40,12 +43,12 @@ type Form = {
   discountType: "pct" | "amount";
   discount: string;
   frequency: Frequency;
-  category: Category;
+  category: string;
 };
 
 const PESOS = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 0, useGrouping: false });
 
-function toForm(item: Item | null): Form {
+function toForm(item: Item | null, categories: string[]): Form {
   return {
     name: item?.name ?? "",
     emoji: item?.emoji ?? "",
@@ -59,7 +62,7 @@ function toForm(item: Item | null): Form {
     discountType: item?.discount?.type ?? "pct",
     discount: item?.discount ? formatAmount(item.discount.value).replace(/\./g, "") : "",
     frequency: item?.frequency ?? "Semanal",
-    category: item?.category ?? "Abarrotes",
+    category: item?.category ?? defaultCategory(categories),
   };
 }
 
@@ -279,15 +282,22 @@ function PriceHistorySection({ history, unit }: { history: PriceHistory; unit: s
 
 const FOCUSABLE = "button, input, select, textarea, [href], [tabindex]:not([tabindex='-1'])";
 
-export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelete, onClose }: Props) {
-  const [form, setForm] = useState<Form>(() => toForm(item));
+const NEW_CATEGORY = "\u0000nueva";
+
+export default function ItemDetail({ item, newId, categories, onAddCategory, fallbackFocus, onSave, onDelete, onClose }: Props) {
+  const [form, setForm] = useState<Form>(() => toForm(item, categories));
   const [errors, setErrors] = useState<Errors>({});
+  const [creatingCategory, setCreatingCategory] = useState(false);
+  const [newCategory, setNewCategory] = useState("");
+  const [categoryError, setCategoryError] = useState<string | null>(null);
+  const categorySelect = useRef<HTMLSelectElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const firstField = useRef<HTMLInputElement>(null);
   const nameField = useRef<HTMLInputElement>(null);
   const [isNew] = useState(item === null);
   const priceId = useId();
   const baseId = useId();
+  const categoryErrorId = `${baseId}-category-error`;
   const fieldRefs = useRef<Record<FieldName, HTMLInputElement | null>>({
     amount: null,
     price: null,
@@ -346,7 +356,7 @@ export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelet
   const isUnit = form.priceMode === "unit";
   const title = item ? `Detalle de ${item.name}` : "Agregar producto";
 
-  const [initial] = useState(() => toForm(item));
+  const [initial] = useState(() => toForm(item, categories));
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -365,6 +375,19 @@ export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelet
   }
 
   const dirty = (Object.keys(form) as (keyof Form)[]).some((k) => form[k] !== initial[k]);
+
+  // Por si la categoría del producto ya no está en la lista (otra pestaña la quitó).
+  const categoryOptions = categories.includes(form.category) ? categories : [...categories, form.category];
+
+  function createCategory() {
+    const error = onAddCategory(newCategory);
+    setCategoryError(error);
+    if (error) return;
+    set("category", newCategory.trim());
+    setCreatingCategory(false);
+    setNewCategory("");
+    categorySelect.current?.focus();
+  }
 
   function requestClose() {
     if (dirty && !window.confirm("¿Descartar los cambios?")) return;
@@ -392,6 +415,55 @@ export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelet
       first.focus();
     }
   }
+
+  const nameBlock = (
+    <div className="grid grid-cols-[1fr_5rem] gap-2">
+      <div className="flex flex-col gap-1.5">
+        <label className={LABEL}>
+          Nombre
+          <input
+            ref={(el) => {
+              nameField.current = el;
+              fieldRefs.current.name = el;
+            }}
+            {...invalid("name")}
+            type="text"
+            value={form.name}
+            maxLength={200}
+            onChange={(e) => set("name", e.target.value)}
+            className={`${FIELD} h-11 min-w-0 text-base`}
+          />
+        </label>
+        <FieldError id={errorId("name")} message={errors.name} />
+      </div>
+      <label className={LABEL}>
+        Emoji
+        <input
+          type="text"
+          value={form.emoji}
+          maxLength={16}
+          placeholder="🛒"
+          onChange={(e) => set("emoji", e.target.value)}
+          className={`${FIELD} h-11 min-w-0 text-center text-xl placeholder:opacity-35`}
+        />
+      </label>
+      {suggestions.length > 0 && (
+        <div className="col-span-2 flex flex-wrap gap-2">
+          {suggestions.map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              aria-label={`Usar emoji ${emoji}`}
+              onClick={() => set("emoji", emoji)}
+              className="size-11 rounded-lg border border-fg-dark/60 bg-bg text-xl hover:bg-bg-highlight"
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <>
@@ -422,7 +494,7 @@ export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelet
             <div className="flex min-w-0 flex-1 flex-col">
               <h2 className="truncate text-lg font-bold">{form.name.trim() || "Nuevo producto"}</h2>
               <span className="text-xs text-fg-dark">
-                {form.category} · {form.frequency}
+                {form.category} · {FREQUENCY_LABELS[form.frequency]}
               </span>
             </div>
             <CheckCircle
@@ -434,6 +506,8 @@ export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelet
           </div>
 
           <div className="flex flex-1 flex-col gap-3.5 overflow-y-auto p-4">
+            {isNew && nameBlock}
+
             <section
               aria-label="Precio"
               className="flex flex-col gap-3 rounded-2xl border border-bg-highlight bg-bg p-3.5"
@@ -583,52 +657,7 @@ export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelet
 
             {history && <PriceHistorySection history={history} unit={item!.unit} />}
 
-            <div className="grid grid-cols-[1fr_5rem] gap-2">
-              <div className="flex flex-col gap-1.5">
-                <label className={LABEL}>
-                  Nombre
-                  <input
-                    ref={(el) => {
-                      nameField.current = el;
-                      fieldRefs.current.name = el;
-                    }}
-                    {...invalid("name")}
-                    type="text"
-                    value={form.name}
-                    maxLength={200}
-                    onChange={(e) => set("name", e.target.value)}
-                    className={`${FIELD} h-11 min-w-0 text-base`}
-                  />
-                </label>
-                <FieldError id={errorId("name")} message={errors.name} />
-              </div>
-              <label className={LABEL}>
-                Emoji
-                <input
-                  type="text"
-                  value={form.emoji}
-                  maxLength={16}
-                  placeholder="🛒"
-                  onChange={(e) => set("emoji", e.target.value)}
-                  className={`${FIELD} h-11 min-w-0 text-center text-xl placeholder:opacity-35`}
-                />
-              </label>
-              {suggestions.length > 0 && (
-                <div className="col-span-2 flex flex-wrap gap-2">
-                  {suggestions.map((emoji) => (
-                    <button
-                      key={emoji}
-                      type="button"
-                      aria-label={`Usar emoji ${emoji}`}
-                      onClick={() => set("emoji", emoji)}
-                      className="size-11 rounded-lg border border-fg-dark/60 bg-bg text-xl hover:bg-bg-highlight"
-                    >
-                      {emoji}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            {!isNew && nameBlock}
             <label className={LABEL}>
               Nota (opcional)
               <input
@@ -648,23 +677,68 @@ export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelet
                   className={`${FIELD} h-11 text-base`}
                 >
                   {FREQUENCIES.map((f) => (
-                    <option key={f}>{f}</option>
+                    <option key={f} value={f}>
+                      {FREQUENCY_LABELS[f]}
+                    </option>
                   ))}
                 </select>
               </label>
               <label className={LABEL}>
                 Categoría
                 <select
-                  value={form.category}
-                  onChange={(e) => set("category", e.target.value as Category)}
+                  ref={categorySelect}
+                  value={creatingCategory ? NEW_CATEGORY : form.category}
+                  onChange={(e) => {
+                    if (e.target.value === NEW_CATEGORY) {
+                      setCreatingCategory(true);
+                      setCategoryError(null);
+                    } else {
+                      setCreatingCategory(false);
+                      set("category", e.target.value);
+                    }
+                  }}
                   className={`${FIELD} h-11 text-base`}
                 >
-                  {CATEGORIES.map((c) => (
+                  {categoryOptions.map((c) => (
                     <option key={c}>{c}</option>
                   ))}
+                  <option value={NEW_CATEGORY}>+ Nueva categoría</option>
                 </select>
               </label>
             </div>
+            {creatingCategory && (
+              <div className="flex flex-col gap-1.5">
+                <label className={LABEL}>
+                  Nombre de la nueva categoría
+                  <input
+                    type="text"
+                    autoFocus
+                    value={newCategory}
+                    aria-invalid={categoryError ? true : undefined}
+                    aria-describedby={categoryError ? categoryErrorId : undefined}
+                    onChange={(e) => setNewCategory(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key !== "Enter") return;
+                      e.preventDefault();
+                      createCategory();
+                    }}
+                    className={`${FIELD} h-11 text-base`}
+                  />
+                </label>
+                {categoryError && (
+                  <p id={categoryErrorId} role="alert" className="text-sm text-red">
+                    {categoryError}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={createCategory}
+                  className="h-11 rounded-lg border border-blue font-semibold text-blue hover:bg-blue/10"
+                >
+                  Crear categoría
+                </button>
+              </div>
+            )}
             <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg border border-fg-dark/60 bg-bg px-3 text-base text-fg">
               No lo compro por ahora
               <input
@@ -679,7 +753,7 @@ export default function ItemDetail({ item, newId, fallbackFocus, onSave, onDelet
               <button
                 type="button"
                 onClick={() => onDelete(item.id)}
-                className="h-11 rounded-lg border border-red font-semibold text-red hover:bg-red/10"
+                className="h-11 shrink-0 rounded-lg border border-red font-semibold text-red hover:bg-red/10"
               >
                 Eliminar producto
               </button>

@@ -10,10 +10,12 @@ type Props = {
   noticeKey: number;
   onUndo: () => void;
   onDismiss: () => void;
+  // En Modo compra sube para no tapar el botón fijo de abajo.
+  raised?: boolean;
 };
 
 // La región viva queda siempre montada para que los lectores de pantalla anuncien el aviso.
-export default function UndoToast({ message, noticeKey, onUndo, onDismiss }: Props) {
+export default function UndoToast({ message, noticeKey, onUndo, onDismiss, raised = false }: Props) {
   const dismiss = useRef(onDismiss);
   useEffect(() => {
     dismiss.current = onDismiss;
@@ -29,7 +31,7 @@ export default function UndoToast({ message, noticeKey, onUndo, onDismiss }: Pro
   return (
     <div
       role="status"
-      className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex justify-center px-4"
+      className={`pointer-events-none fixed inset-x-0 z-[60] flex justify-center px-4 ${raised ? "bottom-24" : "bottom-4"}`}
     >
       {message && (
         <div

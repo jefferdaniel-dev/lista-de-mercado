@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import Footer from "@/components/Footer";
+import AuthGate from "@/components/AuthGate";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Lista del mercado",
-  description: "Lista del mercado para web y móvil",
+  title: "Barriga Llena",
+  description: "Planea qué comer, haz el mercado y mira cuánto gastas.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -25,8 +25,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-bg text-fg">
-        {children}
-        <Footer />
+        <AuthGate>{children}</AuthGate>
       </body>
     </html>
   );

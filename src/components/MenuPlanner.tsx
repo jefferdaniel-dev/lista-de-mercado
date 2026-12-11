@@ -142,6 +142,7 @@ export default function MenuPlanner() {
             {plannedCount(days)} de {MEALS_PER_WEEK} comidas planeadas
           </p>
         )}
+        <p className="text-sm text-fg-dark">El menú es solo para planear: no agrega productos a la lista del mercado.</p>
       </header>
 
       {warning && (

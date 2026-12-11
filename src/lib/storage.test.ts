@@ -59,6 +59,7 @@ const migrated: Item = {
 };
 
 const KEY = "lista-mercado:items";
+const CATEGORIES = ["Carnes y pescado", "Otros"];
 const PREFIX = "lista-mercado:items-backup:";
 const backupKeys = () =>
   Object.keys(localStorage)
@@ -78,10 +79,10 @@ describe("items", () => {
     expect(parseItems(seed)).toEqual([]);
   });
 
-  it("guarda con versión 3, devuelve true y recarga devuelve los mismos items", () => {
+  it("guarda con versión 4, devuelve true y recarga devuelve los mismos items", () => {
     const withPrice: Item = { ...valid, price: 4500, discount: { type: "pct", value: 10 } };
     expect(saveItems([withPrice])).toBe(true);
-    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ version: 3, items: [withPrice] });
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ version: 4, items: [withPrice] });
     expect(loadItems()).toEqual({ items: [withPrice], canSave: true });
     expect(backups()).toEqual([]);
   });
@@ -108,7 +109,7 @@ describe("items", () => {
   it("un item inválido se descarta, se conservan los demás y se respalda", () => {
     const raw = JSON.stringify({
       version: 2,
-      items: [valid, { ...valid, id: "y", category: "Otra" }, { ...valid, id: "z" }],
+      items: [valid, { ...valid, id: "y", category: "" }, { ...valid, id: "z" }],
     });
     localStorage.setItem(KEY, raw);
     expect(loadItems().items.map((i) => i.id)).toEqual(["x", "z"]);
@@ -122,7 +123,7 @@ describe("items", () => {
   });
 
   it("version no reconocida rescata y respalda, nunca devuelve el seed", () => {
-    const raw = JSON.stringify({ version: 4, items: [valid] });
+    const raw = JSON.stringify({ version: 5, items: [valid] });
     localStorage.setItem(KEY, raw);
     expect(loadItems().items).toEqual([valid]);
     expect(backups()).toEqual([raw]);
@@ -204,11 +205,11 @@ describe("migración v2 → v3", () => {
     expect(localStorage.getItem(KEY)).toBe(raw);
   });
 
-  it("guardar tras migrar deja v3 y el v2 original sigue en el backup", () => {
+  it("guardar tras migrar deja v4 y el v2 original sigue en el backup", () => {
     const raw = JSON.stringify({ version: 2, items: [v2Item] });
     localStorage.setItem(KEY, raw);
     saveItems(loadItems().items);
-    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ version: 3, items: [valid] });
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ version: 4, items: [valid] });
     expect(backups()).toEqual([raw]);
   });
 
@@ -267,12 +268,12 @@ describe("migración v1 → v2", () => {
     expect(localStorage.getItem(KEY)).toBe(raw);
   });
 
-  it("guardar tras migrar deja v3 y el original sigue en el backup", () => {
+  it("guardar tras migrar deja v4 y el original sigue en el backup", () => {
     const raw = JSON.stringify({ version: 1, items: [v1] });
     localStorage.setItem(KEY, raw);
     const { items } = loadItems();
     saveItems(items);
-    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ version: 3, items: [migrated] });
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ version: 4, items: [migrated] });
     expect(backups()).toEqual([raw]);
     expect(loadItems()).toEqual({ items: [migrated], canSave: true });
   });
@@ -289,7 +290,7 @@ describe("migración v1 → v2", () => {
   });
 
   it("v1 con un item inválido conserva y migra los válidos", () => {
-    const raw = JSON.stringify({ version: 1, items: [v1, { ...v1, id: "y", category: "Otra" }] });
+    const raw = JSON.stringify({ version: 1, items: [v1, { ...v1, id: "y", category: "" }] });
     localStorage.setItem(KEY, raw);
     expect(loadItems().items).toEqual([migrated]);
     expect(backups()).toEqual([raw]);
@@ -321,7 +322,7 @@ describe("parseItems estricto", () => {
   it("no mezcla versiones en un objeto versionado", () => {
     expect(parseItems({ version: 1, items: [valid] })).toBeNull();
     expect(parseItems({ version: 2, items: [v1] })).toBeNull();
-    expect(parseItems({ version: 4, items: [valid] })).toBeNull();
+    expect(parseItems({ version: 5, items: [valid] })).toBeNull();
   });
 
   it("construye objetos nuevos solo con los campos del modelo", () => {
@@ -426,23 +427,23 @@ describe("parseItems estricto", () => {
 
 describe("filtros", () => {
   it("default sin datos", () => {
-    expect(loadFilters()).toEqual(DEFAULT_FILTERS);
+    expect(loadFilters(CATEGORIES)).toEqual(DEFAULT_FILTERS);
   });
 
   it("guarda y recupera", () => {
-    const f: Filters = { search: "pol", hideBought: true, category: "Carnes", frequency: ["Semanal", "Ocasional"] };
+    const f: Filters = { search: "pol", hideBought: true, category: "Carnes y pescado", frequency: ["Semanal", "Ocasional"] };
     saveFilters(f);
-    expect(loadFilters()).toEqual(f);
+    expect(loadFilters(CATEGORIES)).toEqual(f);
   });
 
   it("corrupto o inválido devuelve default", () => {
     localStorage.setItem("lista-mercado:filters", "###");
-    expect(loadFilters()).toEqual(DEFAULT_FILTERS);
+    expect(loadFilters(CATEGORIES)).toEqual(DEFAULT_FILTERS);
     localStorage.setItem(
       "lista-mercado:filters",
       JSON.stringify({ search: "", hideBought: false, category: "Otra", frequency: [] }),
     );
-    expect(loadFilters()).toEqual(DEFAULT_FILTERS);
+    expect(loadFilters(CATEGORIES)).toEqual(DEFAULT_FILTERS);
   });
 
   it.each([
@@ -456,7 +457,7 @@ describe("filtros", () => {
       "lista-mercado:filters",
       JSON.stringify({ search: "", hideBought: false, category: "", frequency: stored }),
     );
-    expect(loadFilters().frequency).toEqual(expected);
+    expect(loadFilters(CATEGORIES).frequency).toEqual(expected);
   });
 
   it("construye un objeto nuevo con los 4 campos y rechaza búsquedas largas", () => {
@@ -464,11 +465,11 @@ describe("filtros", () => {
       "lista-mercado:filters",
       JSON.stringify({ ...DEFAULT_FILTERS, extra: 1 }),
     );
-    expect(Object.keys(loadFilters()).sort()).toEqual(
+    expect(Object.keys(loadFilters(CATEGORIES)).sort()).toEqual(
       ["category", "frequency", "hideBought", "search"],
     );
     saveFilters({ ...DEFAULT_FILTERS, search: "a".repeat(101) });
-    expect(loadFilters()).toEqual(DEFAULT_FILTERS);
+    expect(loadFilters(CATEGORIES)).toEqual(DEFAULT_FILTERS);
   });
 });
 
@@ -506,9 +507,9 @@ describe("vista", () => {
 });
 
 describe("exportar y respaldar", () => {
-  it("itemsToJson usa el mismo formato v3 que se guarda y parseItems lo lee", () => {
+  it("itemsToJson usa el mismo formato v4 que se guarda y parseItems lo lee", () => {
     const json = itemsToJson([valid]);
-    expect(JSON.parse(json)).toEqual({ version: 3, items: [valid] });
+    expect(JSON.parse(json)).toEqual({ version: 4, items: [valid] });
     expect(parseItems(JSON.parse(json))).toEqual([valid]);
   });
 

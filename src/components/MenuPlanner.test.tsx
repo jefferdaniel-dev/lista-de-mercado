@@ -196,9 +196,11 @@ describe("MenuPlanner", () => {
     await mount();
     const cell = within(grid()).getByRole("button", { name: /^Almuerzo · Lunes/ });
     cell.focus();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     const dialog = openCell("Almuerzo", "Lunes");
     fireEvent.change(within(dialog).getByLabelText("Adultos"), { target: { value: "x" } });
     fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(confirm).toHaveBeenCalledWith("¿Descartar los cambios?");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(cell).toHaveTextContent("+ Planear");
     expect(cell).toHaveFocus();
@@ -413,5 +415,53 @@ describe("volver con Atrás/Adelante a una página de la caché", () => {
     expect(screen.getByText("1 de 35 comidas planeadas")).toBeInTheDocument();
     expect(setItem).not.toHaveBeenCalled();
     setItem.mockRestore();
+  });
+});
+
+describe("cerrar el editor con cambios sin guardar", () => {
+  it("avisa que el menú no agrega productos a la lista", async () => {
+    await mount();
+    expect(screen.getByText(/no agrega productos a la lista del mercado/)).toBeInTheDocument();
+  });
+
+  it("pregunta antes de descartar y conserva el editor si se cancela", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await mount();
+    const dialog = openCell("Almuerzo", "Lunes");
+    fireEvent.change(within(dialog).getByLabelText("Adultos"), { target: { value: "Sopa" } });
+    for (const close of [
+      () => fireEvent.click(within(dialog).getByRole("button", { name: "Cerrar" })),
+      () => fireEvent.keyDown(dialog, { key: "Escape" }),
+      () => fireEvent.click(document.querySelector("[aria-hidden='true'].fixed.inset-0")!),
+    ]) {
+      close();
+      expect(screen.getByRole("dialog", { name: "Almuerzo · Lunes" })).toBeInTheDocument();
+    }
+    expect(confirm).toHaveBeenCalledTimes(3);
+    expect(within(dialog).getByLabelText("Adultos")).toHaveValue("Sopa");
+    confirm.mockReturnValue(true);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cerrar" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(localStorage.getItem(KEY)).toBeNull();
+    confirm.mockRestore();
+  });
+
+  it("cierra sin preguntar si no hay cambios", async () => {
+    const confirm = vi.spyOn(window, "confirm");
+    await mount();
+    const dialog = openCell("Almuerzo", "Lunes");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cerrar" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(confirm).not.toHaveBeenCalled();
+    confirm.mockRestore();
+  });
+
+  it("guardar no pregunta", async () => {
+    const confirm = vi.spyOn(window, "confirm");
+    await mount();
+    planLunch("Sopa");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(confirm).not.toHaveBeenCalled();
+    confirm.mockRestore();
   });
 });

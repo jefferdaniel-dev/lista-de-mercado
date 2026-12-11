@@ -28,7 +28,7 @@ const papa = item({ id: "p", name: "Papa", emoji: "🥔", amount: 2, unit: "kg",
 const leche = item({ id: "l", name: "Leche", price: 5000, priceMode: "total", frequency: "Quincenal", paused: true });
 const arroz = item({ id: "a", name: "Arroz", emoji: "🍚", category: "Abarrotes", frequency: "Ocasional", paused: true });
 
-const store = (items: Item[]) => localStorage.setItem(KEY, JSON.stringify({ version: 3, items }));
+const store = (items: Item[]) => localStorage.setItem(KEY, JSON.stringify({ version: 4, items }));
 const saved = (): Item[] => JSON.parse(localStorage.getItem(KEY) ?? "null").items;
 const nbsp = (text: string | null | undefined) => text?.replace(/\s/g, " ");
 const summary = (label: string) =>
@@ -351,9 +351,9 @@ describe("pausados fuera de las cuentas", () => {
     Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: () => {} });
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     await mount();
-    fireEvent.click(screen.getByRole("button", { name: "Descargar JSON" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar copia de seguridad" }));
     const data = JSON.parse(await blobs[0].text());
-    expect(data.version).toBe(3);
+    expect(data.version).toBe(4);
     expect(data.items.map((i: Item) => [i.id, i.paused])).toEqual([
       ["p", false],
       ["l", true],
@@ -386,7 +386,7 @@ describe("filtros sobre pausados", () => {
   it("la frecuencia también filtra los pausados", async () => {
     store([papa, leche, arroz]);
     await mount();
-    fireEvent.click(within(screen.getByRole("group", { name: "Frecuencia" })).getByRole("checkbox", { name: "Ocasional" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Frecuencia" })).getByRole("checkbox", { name: "De vez en cuando" }));
     expand(1);
     expect(screen.getByRole("button", { name: "Arroz" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Leche" })).not.toBeInTheDocument();
@@ -425,6 +425,6 @@ describe("cargar un JSON v2", () => {
       fireEvent.change(screen.getByLabelText("Archivo JSON"), { target: { files: [file] } });
     });
     expect(screen.getByRole("button", { name: "Papa" })).toBeInTheDocument();
-    expect(saved()).toEqual([papa]);
+    expect(saved()).toEqual([{ ...papa, category: "Frutas y verduras" }]);
   });
 });

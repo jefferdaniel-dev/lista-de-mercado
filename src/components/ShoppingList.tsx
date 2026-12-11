@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { categoryNameError, moveCategory, removeCategory, renameCategory } from "@/lib/categories";
 import { filterItems } from "@/lib/filters";
 import { formatCOP, spendSummary } from "@/lib/pricing";
 import type { Item } from "@/lib/types";
@@ -8,6 +9,7 @@ import { useBackup } from "@/hooks/useBackup";
 import { useNotices } from "@/hooks/useNotices";
 import { useSavePurchase } from "@/hooks/useSavePurchase";
 import { useShoppingData } from "@/hooks/useShoppingData";
+import CategoriesPanel from "./CategoriesPanel";
 import ItemDetail from "./ItemDetail";
 import ItemsView from "./ItemsView";
 import ListFilters from "./ListFilters";
@@ -25,18 +27,19 @@ function uniqueId(items: Item[]): string {
 }
 
 export default function ShoppingList() {
-  const { loaded, items, canSave, saveFailed, filters, view, commit: commitItems, markSaveFailed, updateFilters, changeView } =
+  const { loaded, items, categories, canSave, saveFailed, filters, view, commit: commitItems, markSaveFailed, updateFilters, changeView } =
     useShoppingData();
   const notices = useNotices();
   const [editing, setEditing] = useState<{ id: string | null; newId: string; snapshot: Item | null } | null>(null);
-  const [undo, setUndo] = useState<{ id: string; name: string; key: number } | null>(null);
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
+  const [undo, setUndo] = useState<{ id: string; name: string; key: number; kind: "bought" | "paused" } | null>(null);
   const noticeCount = useRef(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
-  function commit(next: Item[]) {
+  function commit(next: Item[], nextCategories?: string[]) {
     setUndo(null);
-    commitItems(next);
+    commitItems(next, nextCategories);
   }
 
   const active = items.filter((i) => !i.paused);
@@ -46,13 +49,14 @@ export default function ShoppingList() {
     const target = items.find((i) => i.id === id);
     commit(items.map((i) => (i.id === id ? { ...i, bought: !i.bought } : i)));
     // Con el filtro activo, el producto marcado sale de la vista: se ofrece deshacer.
-    if (target && !target.bought && filters.hideBought) setUndo({ id, name: target.name, key: ++noticeCount.current });
+    if (target && !target.bought && filters.hideBought)
+      setUndo({ id, name: target.name, key: ++noticeCount.current, kind: "bought" });
   }
 
   // El botón Deshacer desaparece con el aviso: el foco pasa al encabezado.
   function undoToggle() {
     if (!undo) return;
-    commit(items.map((i) => (i.id === undo.id ? { ...i, bought: false } : i)));
+    commit(items.map((i) => (i.id === undo.id ? (undo.kind === "paused" ? { ...i, paused: false } : { ...i, bought: false }) : i)));
     heading.current?.focus();
   }
 
@@ -70,7 +74,7 @@ export default function ShoppingList() {
   }
 
   const { sameDay, startSavePurchase, chooseSameDay } = useSavePurchase({ active, notices, clearBought, heading });
-  const { download, importFile } = useBackup({ items, commit, markSaveFailed, notices });
+  const { download, importFile } = useBackup({ items, categories, commit, markSaveFailed, notices });
 
   function remove(id: string): boolean {
     const target = items.find((i) => i.id === id);
@@ -92,9 +96,36 @@ export default function ShoppingList() {
       return;
     }
     notices.clear();
+    const wasPaused = items.find((i) => i.id === item.id)?.paused;
     commit(exists ? items.map((i) => (i.id === item.id ? item : i)) : [...items, item]);
     setEditing(null);
     if (!exists) notices.showStatus(`${item.name} agregado`);
+    else if (item.paused && wasPaused === false)
+      setUndo({ id: item.id, name: item.name, key: ++noticeCount.current, kind: "paused" });
+  }
+
+  const counts: Record<string, number> = {};
+  for (const i of items) counts[i.category] = (counts[i.category] ?? 0) + 1;
+
+  // Devuelve el error de validación, o null si la creó.
+  function addCategory(name: string): string | null {
+    const clean = name.trim();
+    const error = categoryNameError(clean, categories);
+    if (error) return error;
+    commit(items, [...categories, clean]);
+    return null;
+  }
+
+  function renameCategoryTo(from: string, to: string) {
+    const next = renameCategory(categories, items, from, to);
+    commit(next.items, next.categories);
+    if (filters.category === from) updateFilters({ ...filters, category: to });
+  }
+
+  function removeCategoryTo(name: string, destination: string | null) {
+    const next = removeCategory(categories, items, name, destination);
+    commit(next.items, next.categories);
+    if (filters.category === name) updateFilters({ ...filters, category: "" });
   }
 
   const filtered = filterItems(items, filters);
@@ -114,16 +145,28 @@ export default function ShoppingList() {
     setUndo(null);
     setEditing({ id, newId: id, snapshot: items.find((i) => i.id === id) ?? null });
   };
+  // Foco: de vuelta a quien abrió el panel (el menú ⋯ o el botón de escritorio).
+  const categoriesOpener = useRef<HTMLElement | null>(null);
+  const openCategories = () => {
+    categoriesOpener.current = document.activeElement as HTMLElement | null;
+    setCategoriesOpen(true);
+  };
+  const closeCategories = () => {
+    setCategoriesOpen(false);
+    const back = categoriesOpener.current;
+    (back?.isConnected ? back : heading.current)?.focus();
+  };
   const openFile = () => fileInput.current?.click();
+  const shopping = view === "shop";
 
   const storageWarning = !canSave
-    ? "No se pudieron respaldar los datos guardados, así que los cambios no se guardarán en este navegador. Descarga el JSON para no perder tus cambios."
+    ? "No se pudieron respaldar los datos guardados, así que los cambios no se guardarán en este navegador. Guarda una copia de seguridad para no perder tus cambios."
     : saveFailed
-      ? "No se pudo guardar en este navegador. Descarga el JSON para no perder tus cambios."
+      ? "No se pudo guardar en este navegador. Guarda una copia de seguridad para no perder tus cambios."
       : null;
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 pb-40 pt-6 sm:px-6 sm:py-8">
+    <main className={`mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 pb-40 pt-6 sm:px-6 sm:pt-8 ${shopping ? "sm:pb-28" : "sm:pb-8"}`}>
       <SectionNav current="mercado" />
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
@@ -139,6 +182,7 @@ export default function ShoppingList() {
           {loaded && (
             <p className="text-sm text-fg-dark sm:hidden">
               {formatCOP(summary.spent)} gastado · {formatCOP(summary.pending)} falta · {boughtCount}/{active.length}
+              {summary.missingPrice > 0 && ` · ${summary.missingPrice} sin precio`}
             </p>
           )}
         </div>
@@ -149,15 +193,16 @@ export default function ShoppingList() {
             onDownload={download}
             onOpenFile={openFile}
             onUncheck={() => uncheckAll()}
+            onCategories={openCategories}
           />
         )}
         {loaded && (
           <div className="hidden flex-wrap gap-2 sm:flex">
             <button type="button" onClick={download} className={BUTTON}>
-              Descargar JSON
+              Guardar copia de seguridad
             </button>
             <button type="button" onClick={openFile} className={BUTTON}>
-              Cargar JSON
+              Restaurar copia
             </button>
             <button
               type="button"
@@ -166,6 +211,9 @@ export default function ShoppingList() {
               className={`${BUTTON} disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-bg-dark`}
             >
               Guardar compra de hoy
+            </button>
+            <button type="button" onClick={(e) => { e.currentTarget.focus(); openCategories(); }} className={BUTTON}>
+              Categorías
             </button>
             <button type="button" onClick={openNew} className={PRIMARY}>
               <span aria-hidden="true">+ </span>Agregar producto
@@ -216,14 +264,14 @@ export default function ShoppingList() {
             <div className="flex flex-col items-center gap-4 rounded-xl border border-dashed border-fg-dark/60 px-4 py-10 text-center">
               <p className="text-lg font-semibold">Tu lista está vacía.</p>
               <p className="text-sm text-fg-dark">
-                Agrega tu primer producto o carga una lista guardada en JSON.
+                Agrega tu primer producto o restaura una copia de seguridad.
               </p>
               <div className="flex flex-wrap justify-center gap-2">
                 <button type="button" onClick={openNew} className={PRIMARY}>
                   Agregar producto
                 </button>
                 <button type="button" onClick={openFile} className={BUTTON}>
-                  Cargar JSON
+                  Restaurar copia
                 </button>
               </div>
             </div>
@@ -231,6 +279,7 @@ export default function ShoppingList() {
             <>
               <ListFilters
                 filters={filters}
+                categories={categories}
                 view={view}
                 onFilters={updateFilters}
                 onView={changeView}
@@ -285,7 +334,7 @@ export default function ShoppingList() {
           // En Modo compra los precios llegan hasta el centro: el botón va a la izquierda para no taparlos.
           className={`pointer-events-none fixed inset-x-0 z-30 flex px-4 sm:hidden ${
             view === "shop" ? "justify-start" : "justify-center"
-          } ${undo ? "bottom-24" : "bottom-4"}`}
+          } ${undo ? (shopping ? "bottom-40" : "bottom-24") : shopping ? "bottom-20" : "bottom-4"}`}
         >
           <button
             type="button"
@@ -301,12 +350,38 @@ export default function ShoppingList() {
         </div>
       )}
 
+      {loaded && items.length > 0 && shopping && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-bg-highlight bg-bg-dark px-4 py-3">
+          <button
+            type="button"
+            disabled={boughtCount === 0}
+            onClick={(e) => startSavePurchase(e.currentTarget)}
+            className="mx-auto block h-12 w-full max-w-md rounded-xl bg-blue px-4 text-base font-bold text-bg-dark hover:bg-cyan disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-blue"
+          >
+            Terminar y guardar compra
+          </button>
+        </div>
+      )}
+
       <UndoToast
-        message={undo ? `${undo.name} marcado` : null}
+        message={undo ? (undo.kind === "paused" ? `${undo.name} en pausa: no cuenta en los totales ni en la compra. Lo ves en «Pausados».` : `${undo.name} marcado`) : null}
         noticeKey={undo?.key ?? 0}
+        raised={shopping}
         onUndo={undoToggle}
         onDismiss={() => setUndo(null)}
       />
+
+      {categoriesOpen && (
+        <CategoriesPanel
+          categories={categories}
+          counts={counts}
+          onAdd={addCategory}
+          onRename={renameCategoryTo}
+          onMove={(name, delta) => commit(items, moveCategory(categories, name, delta))}
+          onRemove={removeCategoryTo}
+          onClose={closeCategories}
+        />
+      )}
 
       {sameDay && <SameDayDialog todays={sameDay} onChoose={chooseSameDay} />}
 
@@ -315,6 +390,8 @@ export default function ShoppingList() {
           key={editing.newId}
           item={editingItem}
           newId={editing.newId}
+          categories={categories}
+          onAddCategory={addCategory}
           fallbackFocus={heading}
           onSave={save}
           onDelete={(id) => {

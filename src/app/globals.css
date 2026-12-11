@@ -18,6 +18,28 @@
   --tn-green: #9ece6a;
   --tn-teal: #73daca;
   --tn-red: #f7768e;
+  --tn-snow: #f4f5fc;
+  --tn-gray: #707590;
+
+  --bear-fur: #b9825a;
+  --bear-fur-dark: #96633f;
+  --bear-belly: #f0d3b0;
+  --bear-blush: #f0919b;
+  --bear-fridge-side: #5b7cc4;
+  --bear-fridge-side-dark: #4a67a6;
+  --bear-fridge-in: #dfe6fb;
+  --bear-fridge-shelf: #9fb4e6;
+  --bear-leaf: #73a857;
+  --bear-cart: #2f3a5c;
+  --bear-bread: #d99a5b;
+  --bear-cheese-hole: #b98a45;
+  --bear-pot-rim: #ffa3b1;
+  --bear-pot-hi: #ffc2cb;
+
+  --google-red: #ea4335;
+  --google-blue: #4285f4;
+  --google-yellow: #fbbc05;
+  --google-green: #34a853;
 }
 
 @theme inline {
@@ -38,6 +60,8 @@
   --color-green: var(--tn-green);
   --color-teal: var(--tn-teal);
   --color-red: var(--tn-red);
+  --color-snow: var(--tn-snow);
+  --color-gray: var(--tn-gray);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -50,4 +74,60 @@ body {
 :focus-visible {
   outline: 2px solid var(--tn-blue);
   outline-offset: 2px;
+}
+
+/* Escena del osito de la bienvenida (BearScene). Corre una vez (~8 s) y queda cocinando. */
+.bear-story,
+.bear-still {
+  display: block;
+  overflow: hidden;
+  height: auto;
+  --far: 420px;
+}
+.bear-story { --t0: 0s; }
+.bear-still { --t0: -30s; }
+@keyframes bear-out { to { opacity: 0; } }
+@keyframes bear-in { from { opacity: 0; } }
+@keyframes bear-pop { from { opacity: 0; transform: scale(.7); } 60% { opacity: 1; transform: scale(1.06); } to { opacity: 1; transform: scale(1); } }
+@keyframes bear-leave { 0% { transform: none; opacity: 1; } 30% { transform: translateX(-14px) skewX(4deg); opacity: 1; } 99% { transform: translateX(var(--far)) skewX(-10deg); opacity: 1; } 100% { transform: translateX(var(--far)); opacity: 0; } }
+@keyframes bear-run { 0% { transform: translateX(calc(-1 * var(--far))); opacity: 0; } 1% { opacity: 1; } 99% { transform: translateX(var(--far)); opacity: 1; } 100% { transform: translateX(var(--far)); opacity: 0; } }
+@keyframes bear-kitchen { 0% { opacity: 1; } 20%, 80% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes bear-cloud { 0% { opacity: 0; } 8%, 94% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes bear-tilt { 50% { transform: rotate(-4deg); } }
+@keyframes bear-blink { 0%, 94%, 100% { transform: none; } 97% { transform: translateY(-101px) scaleY(.1); } }
+@keyframes bear-stir { 50% { transform: translateX(16px); } }
+@keyframes bear-nod { 50% { transform: translateY(-2px); } }
+@keyframes bear-steam { 0% { opacity: 0; transform: translateY(8px); } 40% { opacity: .8; } 100% { opacity: 0; transform: translateY(-14px); } }
+.bear-think { animation: bear-leave .6s ease-in calc(5.4s + var(--t0)) both; }
+.bear-tilt { animation: bear-tilt 2.4s ease-in-out infinite; }
+.bear-blk { animation: bear-blink 3.6s infinite; }
+.bear-m1 { animation: bear-out .1s calc(4.8s + var(--t0)) both; }
+.bear-m2 { animation: bear-in .1s calc(4.8s + var(--t0)) both; }
+.bear-cloud { animation: bear-cloud 3.4s calc(2s + var(--t0)) both; }
+.bear-r1 { animation: bear-in .2s calc(2.5s + var(--t0)) both; }
+.bear-r2 { animation: bear-in .2s calc(3.2s + var(--t0)) both; }
+.bear-r3 { animation: bear-in .2s calc(3.9s + var(--t0)) both; }
+.bear-run { animation: bear-run 1s linear calc(6s + var(--t0)) both; }
+/* Cambio de escena: la cocina se va mientras pasa el carrito y vuelve con la nevera llena. */
+.bear-kitchen { animation: bear-kitchen 1.5s ease-in-out calc(5.75s + var(--t0)) both; }
+.bear-lemon { animation: bear-out .1s calc(6.5s + var(--t0)) both; }
+.bear-full { animation: bear-in .2s calc(6.5s + var(--t0)) both; }
+.bear-f2 { animation-delay: calc(6.65s + var(--t0)); }
+.bear-f3 { animation-delay: calc(6.8s + var(--t0)); }
+.bear-chef { animation: bear-pop .5s ease-out calc(7s + var(--t0)) both; }
+.bear-stir { animation: bear-stir 1.8s ease-in-out infinite; }
+.bear-nod { animation: bear-nod 1.8s ease-in-out infinite; }
+.bear-steam { animation: bear-steam 2.7s linear calc(7.5s + var(--t0)) infinite backwards; }
+.bear-s1 { animation-delay: calc(8.4s + var(--t0)); }
+.bear-s2 { animation-delay: calc(9.3s + var(--t0)); }
+/* Quieta: con retraso negativo y en pausa queda fija en el estado final. */
+.bear-still * {
+  animation-play-state: paused !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bear-story * {
+    animation-duration: 1ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
 }

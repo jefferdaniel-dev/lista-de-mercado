@@ -1,24 +1,36 @@
 import { formatCOP, itemTotal } from "@/lib/pricing";
-import type { Category, Frequency, Item } from "@/lib/types";
+import { FREQUENCY_LABELS, type Category, type Frequency, type Item } from "@/lib/types";
 
-const TAG_TONES: Record<Frequency | Category, string> = {
+const FREQUENCY_TONES: Record<Frequency, string> = {
   Semanal: "bg-orange/15 text-orange border-orange/35",
   Quincenal: "bg-yellow/15 text-yellow border-yellow/35",
   Ocasional: "bg-blue/15 text-blue border-blue/35",
-  Frutas: "bg-red/15 text-red border-red/35",
-  Verduras: "bg-green/15 text-green border-green/35",
-  Carnes: "bg-magenta/15 text-magenta border-magenta/35",
-  Nevera: "bg-cyan/15 text-cyan border-cyan/35",
-  Abarrotes: "bg-teal/15 text-teal border-teal/35",
-  Limpieza: "bg-fg-dark/15 text-fg-dark border-fg-dark/35",
 };
 
-export function Tag({ label }: { label: Frequency | Category }) {
+// Las categorías son del usuario: el color sale del nombre, así cada una conserva el suyo.
+const CATEGORY_TONES = [
+  "bg-red/15 text-red border-red/35",
+  "bg-green/15 text-green border-green/35",
+  "bg-magenta/15 text-magenta border-magenta/35",
+  "bg-cyan/15 text-cyan border-cyan/35",
+  "bg-teal/15 text-teal border-teal/35",
+  "bg-fg-dark/15 text-fg-dark border-fg-dark/35",
+];
+
+function categoryTone(name: string): string {
+  let hash = 0;
+  for (const ch of name) hash = (hash * 31 + ch.codePointAt(0)!) >>> 0;
+  return CATEGORY_TONES[hash % CATEGORY_TONES.length];
+}
+
+export function Tag(props: { frequency: Frequency } | { category: Category }) {
+  const isFrequency = "frequency" in props;
+  const tone = isFrequency ? FREQUENCY_TONES[props.frequency] : categoryTone(props.category);
   return (
     <span
-      className={`inline-block whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold ${TAG_TONES[label]}`}
+      className={`inline-block whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold ${tone}`}
     >
-      {label}
+      {isFrequency ? FREQUENCY_LABELS[props.frequency] : props.category}
     </span>
   );
 }

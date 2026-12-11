@@ -148,7 +148,7 @@ export default function PurchaseHistory() {
     // Revocar en el mismo tick puede cancelar la descarga en algunos navegadores.
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     setError(null);
-    setStatus(`Historial descargado: ${plural(current.length, "compra")}. Para restaurarlo, usa Cargar JSON en Mercado.`);
+    setStatus(`Historial descargado: ${plural(current.length, "compra")}. Para restaurarlo, usa Restaurar copia en Mercado.`);
   }
 
   // Más reciente primero; con la misma fecha, la última guardada.

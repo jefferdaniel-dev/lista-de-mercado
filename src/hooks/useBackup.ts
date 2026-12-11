@@ -5,6 +5,7 @@ import { plannedCount } from "@/lib/menu";
 import {
   MAX_IMPORT_BYTES,
   backupHistory,
+  backupCategories,
   backupItems,
   backupMenu,
   exportJson,
@@ -21,12 +22,14 @@ import type { Notices } from "./useNotices";
 
 export function useBackup({
   items,
+  categories,
   commit,
   markSaveFailed,
   notices,
 }: {
   items: Item[];
-  commit: (next: Item[]) => void;
+  categories: string[];
+  commit: (next: Item[], nextCategories?: string[]) => void;
   markSaveFailed: () => void;
   notices: Notices;
 }) {
@@ -91,11 +94,11 @@ export function useBackup({
     }
     if (!parsed) {
       notices.showError(
-        "El archivo no es válido: no es una lista del mercado en JSON (o su menú o historial no son válidos). No cambió nada.",
+        "El archivo no es válido: no es una copia de seguridad de la lista del mercado (o su menú o historial no son válidos). No cambió nada.",
       );
       return;
     }
-    const { items: next, menu, history } = parsed;
+    const { items: next, menu, history, categories: nextCategories } = parsed;
     const replaceNote =
       (menu ? " También se reemplazará el menú actual." : "") +
       (history ? " También se reemplazará el historial de compras." : "");
@@ -105,25 +108,29 @@ export function useBackup({
         : `El archivo trae ${plural(next.length, "producto")}. ¿Reemplazar la lista actual (${plural(items.length, "producto")})?${replaceNote}`;
     if (!window.confirm(message)) return;
     if (items.length > 0 && !backupItems(items)) {
-      notices.showError("No se pudo respaldar la lista actual. Descarga el JSON antes de cargar otro.");
+      notices.showError("No se pudo respaldar la lista actual. Guarda una copia de seguridad antes de restaurar otra.");
+      return;
+    }
+    if (nextCategories && !backupCategories(categories)) {
+      notices.showError("No se pudo respaldar la lista de categorías actual. Guarda una copia de seguridad antes de restaurar otra.");
       return;
     }
     if (menu) {
       const current = loadMenu();
       const hasMeals = current.menu.some((week) => plannedCount(week) > 0);
       if (!current.canSave || (hasMeals && !backupMenu(current.menu))) {
-        notices.showError("No se pudo respaldar el menú actual. Descarga el JSON antes de cargar otro.");
+        notices.showError("No se pudo respaldar el menú actual. Guarda una copia de seguridad antes de restaurar otra.");
         return;
       }
     }
     if (history) {
       const current = loadHistory();
       if (!current.canSave || (current.purchases.length > 0 && !backupHistory(current.purchases))) {
-        notices.showError("No se pudo respaldar el historial actual. Descarga el JSON antes de cargar otro.");
+        notices.showError("No se pudo respaldar el historial actual. Guarda una copia de seguridad antes de restaurar otra.");
         return;
       }
     }
-    commit(next);
+    commit(next, nextCategories);
     const menuFailed = menu !== null && !saveMenu(menu);
     const historyFailed = history !== undefined && !saveHistory(history);
     if (menuFailed || historyFailed) markSaveFailed();

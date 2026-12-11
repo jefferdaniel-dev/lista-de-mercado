@@ -39,7 +39,7 @@ const december: Purchase = {
 };
 
 const store = (purchases: unknown[]) =>
-  localStorage.setItem(KEY, JSON.stringify({ version: 1, purchases }));
+  localStorage.setItem(KEY, JSON.stringify({ version: 2, purchases }));
 const stored = (): Purchase[] => JSON.parse(localStorage.getItem(KEY) ?? "null").purchases;
 
 async function mount() {
@@ -209,7 +209,7 @@ describe("descargar historial", () => {
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     await mount();
     fireEvent.click(screen.getByRole("button", { name: "Descargar historial" }));
-    expect(JSON.parse(await blob!.text())).toEqual({ version: 1, purchases: [march, december] });
+    expect(JSON.parse(await blob!.text())).toEqual({ version: 2, purchases: [march, december] });
   });
 });
 
@@ -232,7 +232,7 @@ describe("descargar lo guardado", () => {
 
 describe("datos dañados", () => {
   it("conserva las compras válidas y respalda el original", async () => {
-    const text = JSON.stringify({ version: 1, purchases: [december, { id: "x" }] });
+    const text = JSON.stringify({ version: 2, purchases: [december, { id: "x" }] });
     localStorage.setItem(KEY, text);
     await mount();
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
@@ -266,7 +266,7 @@ describe("aviso al descargar", () => {
     await mount();
     fireEvent.click(screen.getByRole("button", { name: "Descargar historial" }));
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Historial descargado: 2 compras. Para restaurarlo, usa Cargar JSON en Mercado.",
+      "Historial descargado: 2 compras. Para restaurarlo, usa Restaurar copia en Mercado.",
     );
   });
 

@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_CATEGORIES } from "@/lib/categories";
 import { emptyMenu, withMeal } from "@/lib/menu";
 import { MAX_IMPORT_BYTES, loadMenu, saveMenu } from "@/lib/storage";
 import type { Item } from "@/lib/types";
@@ -36,7 +37,7 @@ const arrozV1 = { id: "a", name: "Arroz", emoji: "🍚", bought: false, quantity
 
 const freqGroup = () => screen.getByRole("group", { name: "Frecuencia" });
 const store = (items: Item[]) =>
-  localStorage.setItem(KEY, JSON.stringify({ version: 3, items }));
+  localStorage.setItem(KEY, JSON.stringify({ version: 4, items }));
 const saved = (): Item[] => JSON.parse(localStorage.getItem(KEY) ?? "null").items;
 const nbsp = (text: string | null | undefined) => text?.replace(/\s/g, " ");
 const summary = (label: string) =>
@@ -97,11 +98,11 @@ afterEach(() => {
 });
 
 describe("carga inicial", () => {
-  it("lista vacía muestra el estado vacío con Agregar producto y Cargar JSON", async () => {
+  it("lista vacía muestra el estado vacío con Agregar producto y Restaurar copia", async () => {
     await mount();
     const empty = screen.getByText("Tu lista está vacía.").parentElement!;
     expect(within(empty).getByRole("button", { name: "Agregar producto" })).toBeInTheDocument();
-    expect(within(empty).getByRole("button", { name: "Cargar JSON" })).toBeInTheDocument();
+    expect(within(empty).getByRole("button", { name: "Restaurar copia" })).toBeInTheDocument();
   });
 
   it("montar con datos guardados no los reemplaza", async () => {
@@ -208,8 +209,8 @@ describe("comprado y filtros", () => {
   it("marcar Semanal y Quincenal muestra ambos y oculta Ocasional", async () => {
     store([papa, leche, item({ id: "a", name: "Arroz", frequency: "Ocasional" })]);
     await mount();
-    fireEvent.click(within(freqGroup()).getByRole("checkbox", { name: "Semanal" }));
-    fireEvent.click(within(freqGroup()).getByRole("checkbox", { name: "Quincenal" }));
+    fireEvent.click(within(freqGroup()).getByRole("checkbox", { name: "Cada semana" }));
+    fireEvent.click(within(freqGroup()).getByRole("checkbox", { name: "Cada 15 días" }));
     expect(screen.getByText(/2 de 3 productos visibles/)).toBeInTheDocument();
     expect(screen.queryByText("Arroz")).not.toBeInTheDocument();
   });
@@ -806,7 +807,7 @@ describe("desmarcar todos", () => {
   });
 });
 
-describe("descargar JSON", () => {
+describe("guardar copia de seguridad", () => {
   function setupDownload() {
     const result = { blob: undefined as Blob | undefined, download: "" };
     URL.createObjectURL = vi.fn((b: Blob) => {
@@ -824,20 +825,21 @@ describe("descargar JSON", () => {
     store([papa]);
     await mount();
     const result = setupDownload();
-    fireEvent.click(screen.getByRole("button", { name: "Descargar JSON" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar copia de seguridad" }));
     expect(result.download).toMatch(/^lista-del-mercado-\d{4}-\d{2}-\d{2}\.json$/);
   });
 
-  it("el archivo trae la lista actual en formato v3", async () => {
+  it("el archivo trae la lista actual en formato v4, con las categorías", async () => {
     store([papa]);
     await mount();
     fireEvent.click(screen.getByRole("checkbox", { name: "Comprado: Papa" }));
     const result = setupDownload();
-    fireEvent.click(screen.getByRole("button", { name: "Descargar JSON" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar copia de seguridad" }));
     expect(JSON.parse(await result.blob!.text())).toEqual({
-      version: 3,
+      version: 4,
       items: [{ ...papa, bought: true }],
       menu: menuFile(emptyMenu()),
+      categories: { version: 1, categories: [...DEFAULT_CATEGORIES, "Verduras"] },
     });
   });
 
@@ -846,7 +848,7 @@ describe("descargar JSON", () => {
     saveMenu(menuA);
     await mount();
     const result = setupDownload();
-    fireEvent.click(screen.getByRole("button", { name: "Descargar JSON" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar copia de seguridad" }));
     expect(JSON.parse(await result.blob!.text()).menu).toEqual(menuFile(menuA));
   });
 
@@ -854,7 +856,7 @@ describe("descargar JSON", () => {
     store([papa, leche]);
     await mount();
     setupDownload();
-    fireEvent.click(screen.getByRole("button", { name: "Descargar JSON" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar copia de seguridad" }));
     expect(screen.getByText("Respaldo descargado: 2 productos y menú")).toHaveAttribute("role", "status");
   });
 
@@ -862,11 +864,11 @@ describe("descargar JSON", () => {
     store([papa, leche]);
     localStorage.setItem(
       "lista-mercado:history",
-      JSON.stringify({ version: 1, purchases: [{ id: "h", date: "2026-11-03", items: [], spent: 0 }] }),
+      JSON.stringify({ version: 2, purchases: [{ id: "h", date: "2026-11-03", items: [], spent: 0 }] }),
     );
     await mount();
     setupDownload();
-    fireEvent.click(screen.getByRole("button", { name: "Descargar JSON" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar copia de seguridad" }));
     expect(screen.getByText("Respaldo descargado: 2 productos, menú e historial")).toHaveAttribute("role", "status");
   });
 
@@ -874,7 +876,7 @@ describe("descargar JSON", () => {
     store([papa]);
     await mount();
     setupDownload();
-    fireEvent.click(screen.getByRole("button", { name: "Descargar JSON" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar copia de seguridad" }));
     expect(screen.getByText("Respaldo descargado: 1 producto y menú")).toHaveAttribute("role", "status");
   });
 
@@ -883,13 +885,13 @@ describe("descargar JSON", () => {
     await mount();
     setupDownload();
     vi.useFakeTimers({ toFake: ["setTimeout"] });
-    fireEvent.click(screen.getByRole("button", { name: "Descargar JSON" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar copia de seguridad" }));
     vi.runAllTimers();
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:lista");
   });
 });
 
-describe("cargar JSON", () => {
+describe("restaurar copia", () => {
   it("la confirmación dice cuántos productos trae", async () => {
     store([papa]);
     await mount();
@@ -1044,7 +1046,7 @@ describe("guardado no disponible", () => {
   it("si canSave es false muestra un aviso para descargar el JSON", async () => {
     mountWithoutBackup();
     await mount();
-    expect(screen.getByRole("alert")).toHaveTextContent(/Descarga el JSON/);
+    expect(screen.getByRole("alert")).toHaveTextContent(/Guarda una copia de seguridad/);
   });
 
   it("si canSave es false no escribe la lista", async () => {
@@ -1064,7 +1066,7 @@ describe("guardado no disponible", () => {
     });
     setView("Lista");
     fireEvent.click(screen.getByRole("checkbox", { name: "Comprado: Papa" }));
-    expect(screen.getByRole("alert")).toHaveTextContent(/Descarga el JSON/);
+    expect(screen.getByRole("alert")).toHaveTextContent(/Guarda una copia de seguridad/);
   });
 });
 
@@ -1194,7 +1196,7 @@ describe("guardar compra de hoy", () => {
   describe("ya hay una compra de hoy", () => {
     async function openChoice() {
       store([boughtPapa]);
-      localStorage.setItem(HISTORY, JSON.stringify({ version: 1, purchases: [earlier, savedToday()] }));
+      localStorage.setItem(HISTORY, JSON.stringify({ version: 2, purchases: [earlier, savedToday()] }));
       day("2026-12-08");
       await mount();
       fireEvent.click(saveButton());
@@ -1235,7 +1237,7 @@ describe("guardar compra de hoy", () => {
     it("con una compra hoy dice cuántos productos y cuánto gasto se reemplazan", async () => {
       store([boughtPapa]);
       const today = { ...savedToday(), items: [{ ...boughtPapa, total: 6000 }, { ...boughtLeche, total: 5000 }], spent: 11000 };
-      localStorage.setItem(HISTORY, JSON.stringify({ version: 1, purchases: [earlier, today] }));
+      localStorage.setItem(HISTORY, JSON.stringify({ version: 2, purchases: [earlier, today] }));
       day("2026-12-08");
       await mount();
       fireEvent.click(saveButton());
@@ -1247,7 +1249,7 @@ describe("guardar compra de hoy", () => {
 
     it("con varias compras hoy dice cuántas se reemplazan", async () => {
       store([boughtPapa]);
-      localStorage.setItem(HISTORY, JSON.stringify({ version: 1, purchases: [savedToday("a"), savedToday("b"), savedToday("c")] }));
+      localStorage.setItem(HISTORY, JSON.stringify({ version: 2, purchases: [savedToday("a"), savedToday("b"), savedToday("c")] }));
       day("2026-12-08");
       await mount();
       fireEvent.click(saveButton());
@@ -1273,7 +1275,7 @@ describe("guardar compra de hoy", () => {
       vi.spyOn(window, "confirm").mockReturnValue(false);
       const dialog = await openChoice();
       const outside = { ...earlier, id: "fuera", date: "2026-11-20" };
-      localStorage.setItem(HISTORY, JSON.stringify({ version: 1, purchases: [earlier, savedToday(), outside] }));
+      localStorage.setItem(HISTORY, JSON.stringify({ version: 2, purchases: [earlier, savedToday(), outside] }));
       fireEvent.click(dialog.getByRole("button", { name: "Agregar otra" }));
       expect(history().map((p) => p.id)).toContain("fuera");
       expect(history()).toHaveLength(4);
@@ -1323,11 +1325,11 @@ describe("guardar compra de hoy", () => {
 
   it("cargar un JSON con historial respalda el actual antes de reemplazarlo", async () => {
     store([papa]);
-    localStorage.setItem(HISTORY, JSON.stringify({ version: 1, purchases: [earlier] }));
+    localStorage.setItem(HISTORY, JSON.stringify({ version: 2, purchases: [earlier] }));
     await mount();
     vi.spyOn(window, "confirm").mockReturnValue(true);
     const incoming = { ...earlier, id: "nuevo", date: "2026-11-01" };
-    await loadFile(JSON.stringify({ version: 2, items: [leche], history: { version: 1, purchases: [incoming] } }));
+    await loadFile(JSON.stringify({ version: 2, items: [leche], history: { version: 2, purchases: [incoming] } }));
     await screen.findByRole("button", { name: "Leche" });
     expect(history()).toEqual([incoming]);
     const backup = Object.keys(localStorage).find((k) => k.startsWith(HISTORY_BACKUP));
@@ -1336,7 +1338,7 @@ describe("guardar compra de hoy", () => {
 
   it("cargar un JSON sin historial no toca el historial", async () => {
     store([papa]);
-    const text = JSON.stringify({ version: 1, purchases: [earlier] });
+    const text = JSON.stringify({ version: 2, purchases: [earlier] });
     localStorage.setItem(HISTORY, text);
     await mount();
     vi.spyOn(window, "confirm").mockReturnValue(true);

@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { reconcileCategories } from "@/lib/categories";
 import { DEFAULT_FILTERS } from "@/lib/filters";
 import {
   KEYS,
+  loadCategories,
   loadFilters,
   loadItems,
   loadView,
+  saveCategories,
   saveFilters,
   saveItems,
   saveView,
@@ -16,6 +19,7 @@ import type { Filters, Item, View } from "@/lib/types";
 export function useShoppingData() {
   const [loaded, setLoaded] = useState(false);
   const [items, setItems] = useState<Item[]>([]);
+  const [categories, setCategories] = useState<string[]>([]);
   const [canSave, setCanSave] = useState(true);
   const [saveFailed, setSaveFailed] = useState(false);
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
@@ -24,14 +28,17 @@ export function useShoppingData() {
   // localStorage solo existe en el navegador: se lee tras montar para no romper la hidratación,
   // y nada se escribe antes de esta lectura.
   useEffect(() => {
+    // Las categorías se leen con los productos: toda categoría en uso debe estar en la lista.
     const readItems = () => {
       const stored = loadItems();
       setItems(stored.items);
+      setCategories(loadCategories(stored.items));
       setCanSave(stored.canSave);
+      return stored.items;
     };
+    const readFilters = (items: Item[]) => setFilters(loadFilters(loadCategories(items)));
     const readAll = () => {
-      readItems();
-      setFilters(loadFilters());
+      readFilters(readItems());
       setView(loadView());
     };
     /* eslint-disable react-hooks/set-state-in-effect -- sincroniza con localStorage tras montar */
@@ -42,8 +49,8 @@ export function useShoppingData() {
 
     // Otra pestaña guardó: se relee para no pisar su cambio con el siguiente guardado de esta.
     const onStorage = (e: StorageEvent) => {
-      if (e.key === KEYS.items) readItems();
-      else if (e.key === KEYS.filters) setFilters(loadFilters());
+      if (e.key === KEYS.items || e.key === KEYS.categories) readFilters(readItems());
+      else if (e.key === KEYS.filters) readFilters(loadItems().items);
       else if (e.key === KEYS.view) setView(loadView());
     };
     // Al volver con Atrás/Adelante el navegador puede restaurar la página de su caché con datos viejos.
@@ -58,9 +65,13 @@ export function useShoppingData() {
     };
   }, []);
 
-  function commit(next: Item[]) {
+  // `nextCategories` reemplaza la lista; en todo caso se le suman las categorías que usen los productos.
+  function commit(next: Item[], nextCategories?: string[]) {
+    const reconciled = reconcileCategories(nextCategories ?? categories, next);
+    const changed = reconciled.length !== categories.length || reconciled.some((c, i) => c !== categories[i]);
     setItems(next);
-    if (canSave) setSaveFailed(!saveItems(next));
+    if (changed) setCategories(reconciled);
+    if (canSave) setSaveFailed(!(saveItems(next) && (!changed || saveCategories(reconciled))));
   }
 
   // Menú o historial no se pudieron guardar tras cargar un respaldo.
@@ -78,5 +89,5 @@ export function useShoppingData() {
     saveView(next);
   }
 
-  return { loaded, items, canSave, saveFailed, filters, view, commit, markSaveFailed, updateFilters, changeView };
+  return { loaded, items, categories, canSave, saveFailed, filters, view, commit, markSaveFailed, updateFilters, changeView };
 }
