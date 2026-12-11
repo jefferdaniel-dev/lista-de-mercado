@@ -227,3 +227,11 @@
 - Reintento: padding inferior según vista, `Tag` con prop `frequency`/`category`, `UndoToast raised` en Modo compra, prueba dividida. KAKASHI y ROCK LEE PASS (633 pruebas, lint); build en verde.
 - Navegador (127.0.0.1:3107, datos sintéticos borrados al final): a 1024 px la última fila termina en 546 px y la barra empieza en 695; el aviso de pausa ("… en pausa: no cuenta en los totales ni en la compra. Lo ves en «Pausados».") termina en 672, sobre la barra; categoría "Semanal" se ve tal cual. A 375 px: selector de vista visible, resumen con "5 sin precio", "+ Agregar" sobre la barra, sin desborde, "Eliminar producto" a ancho completo.
 - Nota: marcar un producto no muestra aviso; el aviso aparece al pausar o eliminar.
+
+## 2026-12-10 · PR #2 (T25, T26, T28) fusionado y publicado
+- Commit d80addc en `bienvenida-barriga-llena`, PR #2 fusionado a main con merge commit 580e0c8 a pedido del usuario. Vercel publicó en producción; https://lista-de-mercado-cyan.vercel.app sirve "Barriga Llena" con la bienvenida y sin errores en consola. No se tocaron datos de producción.
+
+## 2026-12-10 · Arreglo: menú "⋯" cortado en el celular (rama `arreglo-menu-celular`)
+- Reportado por el usuario con captura de producción: con letra grande, el resumen largo (T28 sumó "· N sin precio") bajaba el "⋯" a otra fila a la izquierda y su menú se abría fuera de la pantalla.
+- Cambio: en móvil el encabezado ya no envuelve (título `min-w-0 flex-1`, menú `shrink-0`); el panel tiene `max-w-[calc(100vw-2rem)]`. Escritorio igual. Archivos: `ShoppingList.tsx`, `MoreMenu.tsx`.
+- Navegador (127.0.0.1:3107, 78 productos sintéticos, 73 sin precio, Modo compra): a 360 px con letra 100% y 130% el botón queda en la fila del título y el panel dentro de la pantalla; a 1280 px sin cambios. Pruebas de ShoppingList (191) y lint en verde; build en verde.

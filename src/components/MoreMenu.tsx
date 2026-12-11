@@ -53,7 +53,7 @@ export default function MoreMenu({
   }
 
   return (
-    <div className="relative sm:hidden">
+    <div className="relative shrink-0 sm:hidden">
       <button
         ref={moreButton}
         type="button"
@@ -80,7 +80,7 @@ export default function MoreMenu({
             const next = e.relatedTarget as Node | null;
             if (next && !e.currentTarget.contains(next)) setMenuOpen(false);
           }}
-          className="absolute right-0 top-full z-50 mt-1 flex w-56 flex-col rounded-xl border border-fg-dark/60 bg-bg p-1 shadow-2xl"
+          className="absolute right-0 top-full z-50 mt-1 flex w-56 max-w-[calc(100vw-2rem)] flex-col rounded-xl border border-fg-dark/60 bg-bg p-1 shadow-2xl"
         >
           <MenuAction label="Guardar compra de hoy" disabled={boughtCount === 0} onSelect={() => runFromMenu(onSavePurchase)} />
           <MenuAction label="Guardar copia de seguridad" onSelect={() => runFromMenu(onDownload)} />
