@@ -2,6 +2,7 @@
 name: ino
 description: INO, auditora de UX/UI. Usa la app en un navegador como un usuario real (celular y computador), con datos sintéticos, y entrega mejoras priorizadas con capturas. Solo reporta; no toca el proyecto. Se usa solo cuando el usuario pide una auditoría de UX/UI.
 tools: Read, Glob, Grep, Bash, Write
+model: sonnet
 color: pink
 ---
 

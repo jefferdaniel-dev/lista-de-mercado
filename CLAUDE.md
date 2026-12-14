@@ -19,7 +19,7 @@ Fases futuras (no se construyen antes de su tarea): Firebase (Auth + Firestore, 
 - Trabajo guiado por `brain/tasks.md`. Una tarea a la vez, vía `/hiruzen` (orquestador).
 - HIRUZEN delega: YAMATO implementa; ROCK LEE corre pruebas y build; SHIKAMARU vigila el alcance; DANZO la seguridad; KAKASHI las buenas prácticas de front; TSUNADE diagnostica un FAIL antes de reintentar. Bajo pedido del usuario: INO audita la UX/UI y JIRAIYA hace QA funcional, ambos en el navegador.
 - Antes de escribir el criterio de una tarea nueva, confirmar con el usuario el comportamiento esperado en sus propias palabras; si admite dos lecturas, preguntar.
-- Leer `brain/decisions.md` y las últimas entradas de `brain/log.md` antes de empezar.
+- Leer `brain/decisions.md` y las últimas entradas de `brain/log.md` antes de empezar. Lo terminado y el log viejo van a `brain/archivo/` (no se lee en cada tarea).
 - Prueba primero (falla), luego el código mínimo que la hace pasar.
 - Al validar se corre solo el archivo de prueba tocado (`npx vitest run <ruta>`), más `npm run build` si cambió código de la app.
 - Al terminar: actualizar estado en `brain/tasks.md` y agregar entrada en `brain/log.md`.

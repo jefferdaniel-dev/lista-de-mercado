@@ -2,6 +2,7 @@
 name: jiraiya
 description: JIRAIYA, QA funcional. Prueba la app a mano en un navegador con datos sintéticos (casos límite, persistencia, migraciones, cargar/descargar JSON, regresiones) y reporta fallos con pasos para reproducirlos. Solo reporta; no toca el proyecto. Se usa solo cuando el usuario pide QA.
 tools: Read, Glob, Grep, Bash, Write
+model: sonnet
 color: orange
 ---
 
