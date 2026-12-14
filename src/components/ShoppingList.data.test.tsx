@@ -49,7 +49,7 @@ const purchase = (id: string, date = "2026-11-03"): Purchase => ({
   spent: 6000,
 });
 
-const store = (items: Item[]) => localStorage.setItem(KEY, JSON.stringify({ version: 4, items }));
+const store = (items: Item[]) => localStorage.setItem(KEY, JSON.stringify({ version: 5, items }));
 const saved = (): Item[] => JSON.parse(localStorage.getItem(KEY) ?? "null").items;
 const storeHistory = (purchases: Purchase[]) =>
   localStorage.setItem(HISTORY, JSON.stringify({ version: 2, purchases }));

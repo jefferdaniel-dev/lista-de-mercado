@@ -1,5 +1,13 @@
 import seed from "@/data/seed-items.json";
-import { DEFAULT_CATEGORIES, MAX_STORED_CATEGORIES, isCategoryName, migrateCategory, reconcileCategories } from "./categories";
+import {
+  DEFAULT_CATEGORIES,
+  MAX_STORED_CATEGORIES,
+  isCategoryName,
+  migrateCategory,
+  migrateCategoryListV5,
+  migrateItemCategoryV5,
+  reconcileCategories,
+} from "./categories";
 import { DEFAULT_FILTERS } from "./filters";
 import { DAYS, MEALS, WEEKS, emptyMenu, type Meal, type Menu } from "./menu";
 import { MAX_AMOUNT, parseQuantity } from "./quantity";
@@ -28,7 +36,9 @@ export const KEYS = {
   categoriesBackup: "lista-mercado:categories-backup:",
   history: "lista-mercado:history",
   historyBackup: "lista-mercado:history-backup:",
+  // Filtros de Modo compra (la clave de siempre) y de la Lista, que van por separado.
   filters: "lista-mercado:filters",
+  listFilters: "lista-mercado:filters-list",
   view: "lista-mercado:view",
   session: "lista-mercado:session",
   guestNotice: "lista-mercado:guest-notice-seen",
@@ -47,8 +57,8 @@ const MAX_PRICE = 100_000_000;
 
 export const MAX_IMPORT_BYTES = 5_000_000;
 
-const ITEMS_VERSION = 4;
-const CATEGORIES_VERSION = 1;
+const ITEMS_VERSION = 5;
+const CATEGORIES_VERSION = 2;
 const MENU_VERSION = 1;
 const HISTORY_VERSION = 2;
 export const MAX_PURCHASES = 500;
@@ -157,8 +167,13 @@ const anyVersion = (value: unknown): Item | null =>
   isRecord(value) && Object.hasOwn(value, "amount") ? toItem(value) : fromV1(value);
 
 // Hasta la v3 las categorías eran seis nombres fijos: se convierten a las de fábrica actuales.
+// En la v5 salen Nevera y Congelados, y Bebé pasa a Cuidado del bebé.
+const withV5Category = (item: Item | null): Item | null =>
+  item && { ...item, category: migrateItemCategoryV5(item.category, item.name) };
 const withNewCategory = (item: Item | null): Item | null =>
-  item && { ...item, category: migrateCategory(item.category) };
+  withV5Category(item && { ...item, category: migrateCategory(item.category) });
+const toItemV4 = (value: unknown) => withV5Category(toItem(value));
+const anyVersionV4 = (value: unknown) => withV5Category(anyVersion(value));
 const toItemV3 = (value: unknown) => withNewCategory(toItem(value));
 const fromV1Migrated = (value: unknown) => withNewCategory(fromV1(value));
 const anyOldVersion = (value: unknown) => withNewCategory(anyVersion(value));
@@ -176,18 +191,18 @@ function parseList(data: unknown, convert: (value: unknown) => Item | null): Ite
   return items;
 }
 
-// Estricto (para Cargar JSON): v4, o v3, v2 y v1 (migrados), como arreglo o { version, items }.
+// Estricto (para Cargar JSON): v5, o v4, v3, v2 y v1 (migrados), como arreglo o { version, items }.
 export function parseItems(data: unknown): Item[] | null {
   if (Array.isArray(data)) return parseList(data, anyOldVersion);
   if (isRecord(data) && data.version === ITEMS_VERSION) return parseList(data.items, toItem);
+  if (isRecord(data) && data.version === 4) return parseList(data.items, toItemV4);
   if (isRecord(data) && (data.version === 3 || data.version === 2)) return parseList(data.items, toItemV3);
   if (isRecord(data) && data.version === 1) return parseList(data.items, fromV1Migrated);
   return null;
 }
 
-function rescueItems(data: unknown, legacy: boolean): Item[] {
+function rescueItems(data: unknown, convert: (value: unknown) => Item | null): Item[] {
   if (!Array.isArray(data)) return [];
-  const convert = legacy ? anyOldVersion : anyVersion;
   const items: Item[] = [];
   const ids = new Set<string>();
   for (const entry of data) {
@@ -286,10 +301,10 @@ function backupRaw(raw: string, prefix: string): boolean {
   }
 }
 
-// Con datos guardados nunca se devuelve el seed: se rescatan los items válidos
-// y el texto original se respalda. Un v1 o v2 se migra y también se respalda, así la
-// primera escritura en v3 no borra el original. canSave=false si había que
-// respaldar y no se pudo: la UI no debe sobrescribir lo guardado.
+// Sin nada guardado (primera visita) se devuelven los productos de ejemplo. Con datos guardados
+// nunca: se rescatan los items válidos y el texto original se respalda. Una versión vieja se migra y
+// también se respalda, así la primera escritura en la nueva no borra el original. canSave=false si
+// había que respaldar y no se pudo: la UI no debe sobrescribir lo guardado.
 export function loadItems(): { items: Item[]; canSave: boolean } {
   if (typeof window === "undefined") return { items: seedItems(), canSave: true };
   let raw: string | null;
@@ -301,19 +316,21 @@ export function loadItems(): { items: Item[]; canSave: boolean } {
   if (raw === null) return { items: seedItems(), canSave: true };
 
   let candidates: unknown = null;
-  let legacy = true;
+  let convert = anyOldVersion;
   try {
     const data: unknown = JSON.parse(raw);
     if (isRecord(data) && data.version === ITEMS_VERSION) {
       const items = parseList(data.items, toItem);
       if (items) return { items, canSave: true };
-      legacy = false;
+      convert = anyVersion;
+    } else if (isRecord(data) && data.version === 4) {
+      convert = anyVersionV4;
     }
     candidates = isRecord(data) ? data.items : data;
   } catch {
     // JSON corrupto: no hay nada que rescatar.
   }
-  return { items: rescueItems(candidates, legacy), canSave: backupRaw(raw, KEYS.itemsBackup) };
+  return { items: rescueItems(candidates, convert), canSave: backupRaw(raw, KEYS.itemsBackup) };
 }
 
 export const saveItems = (items: Item[]): boolean =>
@@ -325,17 +342,24 @@ export const itemsToJson = (items: Item[]): string =>
 export const backupItems = (items: Item[]): boolean =>
   typeof window !== "undefined" && backupRaw(itemsToJson(items), KEYS.itemsBackup);
 
-export const loadFilters = (categories: string[]): Filters =>
-  read(KEYS.filters, (data) => parseFilters(data, categories)) ?? DEFAULT_FILTERS;
+const filtersKey = (view: View) => (view === "shop" ? KEYS.filters : KEYS.listFilters);
+
+// Cada vista guarda sus filtros: la Lista arranca limpia aunque Modo compra tenga filtros puestos.
+export const loadFilters = (categories: string[], view: View = "shop"): Filters =>
+  read(filtersKey(view), (data) => parseFilters(data, categories)) ?? DEFAULT_FILTERS;
 
 // Lista ordenada de nombres. Sin datos o inválida: la de fábrica (o lo rescatable), siempre con las
-// categorías que usan los productos.
+// categorías que usan los productos. Una v1 válida se migra a la v2.
 function parseCategories(data: unknown): string[] | null {
-  if (!isRecord(data) || data.version !== CATEGORIES_VERSION || !Array.isArray(data.categories)) return null;
+  if (!isRecord(data) || (data.version !== CATEGORIES_VERSION && data.version !== 1)) return null;
+  if (!Array.isArray(data.categories)) return null;
   const list = data.categories as unknown[];
   if (list.length === 0 || list.length > MAX_STORED_CATEGORIES || !list.every(isCategoryName)) return null;
   const names = (list as string[]).map((c) => c.trim());
-  return new Set(names).size === names.length ? names : null;
+  if (new Set(names).size !== names.length) return null;
+  if (data.version === CATEGORIES_VERSION) return names;
+  const migrated = migrateCategoryListV5(names);
+  return migrated.length > 0 ? migrated : [...DEFAULT_CATEGORIES];
 }
 
 function rescueCategories(data: unknown): string[] {
@@ -367,12 +391,15 @@ export function loadCategories(items: Item[]): string[] {
   try {
     data = JSON.parse(raw);
     const list = parseCategories(data);
+    // Una v1 se respalda antes de migrar, como los productos.
+    if (list && isRecord(data) && data.version !== CATEGORIES_VERSION) backupRaw(raw, KEYS.categoriesBackup);
     if (list) return reconcileCategories(list, items);
   } catch {
     // JSON corrupto: se reconstruye.
   }
   backupRaw(raw, KEYS.categoriesBackup);
-  const rescued = rescueCategories(data);
+  const found = rescueCategories(data);
+  const rescued = isRecord(data) && data.version === CATEGORIES_VERSION ? found : migrateCategoryListV5(found);
   return rescued.length > 0 ? reconcileCategories(rescued, items) : fallback();
 }
 
@@ -382,8 +409,8 @@ export const saveCategories = (categories: string[]): boolean => write(KEYS.cate
 
 export const backupCategories = (categories: string[]): boolean =>
   typeof window !== "undefined" && backupRaw(JSON.stringify(categoriesToJson(categories)), KEYS.categoriesBackup);
-export const saveFilters = (filters: Filters): void => {
-  write(KEYS.filters, filters);
+export const saveFilters = (filters: Filters, view: View = "shop"): void => {
+  write(filtersKey(view), filters);
 };
 
 export const loadView = (): View => read(KEYS.view, parseView) ?? "list";

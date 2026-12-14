@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Item } from "@/lib/types";
 import { setViewport } from "@/test-utils/viewport";
 import ShoppingList from "./ShoppingList";
+import { clickMenuAction, inShop } from "@/test-utils/menu";
 
 const KEY = "lista-mercado:items";
 const HISTORY = "lista-mercado:history";
@@ -28,7 +29,7 @@ const papa = item({ id: "p", name: "Papa", emoji: "🥔", amount: 2, unit: "kg",
 const leche = item({ id: "l", name: "Leche", price: 5000, priceMode: "total", frequency: "Quincenal", paused: true });
 const arroz = item({ id: "a", name: "Arroz", emoji: "🍚", category: "Abarrotes", frequency: "Ocasional", paused: true });
 
-const store = (items: Item[]) => localStorage.setItem(KEY, JSON.stringify({ version: 4, items }));
+const store = (items: Item[]) => localStorage.setItem(KEY, JSON.stringify({ version: 5, items }));
 const saved = (): Item[] => JSON.parse(localStorage.getItem(KEY) ?? "null").items;
 const nbsp = (text: string | null | undefined) => text?.replace(/\s/g, " ");
 const summary = (label: string) =>
@@ -110,7 +111,6 @@ describe("pausar desde el detalle", () => {
   it("si otra pestaña reactiva el producto, Guardar sin tocar el interruptor lo deja activo", async () => {
     store([leche]);
     await mount();
-    expand(1);
     const form = openDetail("Leche");
     store([{ ...leche, paused: false }]);
     act(() => {
@@ -124,7 +124,6 @@ describe("pausar desde el detalle", () => {
   it("reactivar un pausado lo deja con bought: false", async () => {
     store([leche]);
     await mount();
-    expand(1);
     const form = openDetail("Leche");
     fireEvent.click(form.getByRole("switch", { name: "No lo compro por ahora" }));
     fireEvent.click(form.getByRole("button", { name: "Guardar" }));
@@ -145,7 +144,6 @@ describe("pausar desde el detalle", () => {
   it("reactivar desde la sección de pausados devuelve el producto a la lista", async () => {
     store([papa, leche]);
     await mount();
-    expand(1);
     const form = openDetail("Leche");
     expect(form.getByRole("switch", { name: "No lo compro por ahora" })).toBeChecked();
     fireEvent.click(form.getByRole("switch", { name: "No lo compro por ahora" }));
@@ -163,42 +161,36 @@ describe("sección Pausados", () => {
     expect(screen.queryByRole("button", { name: /^Pausados/ })).not.toBeInTheDocument();
   });
 
-  it("empieza plegada", async () => {
+  it("empieza desplegada, para que se vea qué está pausado", async () => {
     store([papa, leche]);
     await mount();
-    expect(pausedButton(1)).toHaveAttribute("aria-expanded", "false");
-  });
-
-  it("plegada, no muestra los pausados", async () => {
-    store([papa, leche]);
-    await mount();
-    expect(screen.queryByRole("button", { name: "Leche" })).not.toBeInTheDocument();
+    expect(pausedButton(1)).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: "Leche" })).toBeInTheDocument();
   });
 
   it("los pausados no salen en la lista principal", async () => {
     store([papa, leche]);
     await mount();
-    expand(1);
     const [main] = screen.getAllByRole("table");
     expect(within(main).getByRole("button", { name: "Papa" })).toBeInTheDocument();
     expect(within(main).queryByRole("button", { name: "Leche" })).not.toBeInTheDocument();
   });
 
-  it("al tocarla se despliega y muestra los pausados", async () => {
+  it("al tocarla se pliega y oculta los pausados", async () => {
     store([papa, leche]);
     await mount();
-    expand(1);
-    expect(pausedButton(1)).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("button", { name: "Leche" })).toBeInTheDocument();
-  });
-
-  it("al volver a tocarla se pliega y oculta los pausados", async () => {
-    store([papa, leche]);
-    await mount();
-    expand(1);
     expand(1);
     expect(pausedButton(1)).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("button", { name: "Leche" })).not.toBeInTheDocument();
+  });
+
+  it("al volver a tocarla se despliega otra vez", async () => {
+    store([papa, leche]);
+    await mount();
+    expand(1);
+    expand(1);
+    expect(pausedButton(1)).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: "Leche" })).toBeInTheDocument();
   });
 
   it("el número cuenta los pausados", async () => {
@@ -210,7 +202,6 @@ describe("sección Pausados", () => {
   it("en tabla, el pausado no tiene casilla de comprado", async () => {
     store([papa, leche]);
     await mount();
-    expand(1);
     expect(screen.queryByRole("checkbox", { name: "Comprado: Leche" })).not.toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Comprado: Papa" })).toBeInTheDocument();
   });
@@ -219,7 +210,6 @@ describe("sección Pausados", () => {
     store([papa, leche]);
     await mount();
     show();
-    expand(1);
   }
   const showShop = () => setView("Modo compra");
 
@@ -243,7 +233,6 @@ describe("sección Pausados", () => {
   it("en Lista, los pausados usan tabla desde 640 px y tarjetas por debajo", async () => {
     store([papa, leche]);
     await mount();
-    expand(1);
     const section = pausedButton(1).parentElement!;
     expect(section.querySelector("div[class~='max-sm:hidden'] table")).not.toBeNull();
     expect(section.querySelector("div[class~='sm:hidden'] > ul")).not.toBeNull();
@@ -252,7 +241,6 @@ describe("sección Pausados", () => {
   it("las dos tablas usan columnas fijas para alinearse en escritorio", async () => {
     store([papa, leche]);
     await mount();
-    expand(1);
     const tables = screen.getAllByRole("table");
     expect(tables).toHaveLength(2);
     for (const table of tables) expect(table).toHaveClass("table-fixed");
@@ -261,7 +249,6 @@ describe("sección Pausados", () => {
   it("las dos tablas declaran los mismos anchos de columna", async () => {
     store([papa, leche]);
     await mount();
-    expand(1);
     const widths = screen
       .getAllByRole("table")
       .map((table) => [...table.querySelectorAll("col")].map((col) => col.className));
@@ -272,7 +259,6 @@ describe("sección Pausados", () => {
   it("la tabla sigue desplazándose en horizontal en anchos intermedios", async () => {
     store([papa, leche]);
     await mount();
-    expand(1);
     for (const table of screen.getAllByRole("table")) {
       expect(table.parentElement).toHaveClass("overflow-x-auto");
       expect(table.className).toMatch(/min-w-\[/);
@@ -313,13 +299,14 @@ describe("pausados fuera de las cuentas", () => {
   it("no cuentan en el resumen móvil", async () => {
     store([{ ...papa, bought: true }, leche]);
     await mount();
-    expect(screen.getByText(/\$ 6\.000 gastado · \$ 0 falta · 1\/1/, { normalizer: (t) => nbsp(t) ?? "" })).toBeInTheDocument();
+    expect(screen.getByText(/\$ 6\.000 gastado · \$ 0 por comprar · 1 de 1/, { normalizer: (t) => nbsp(t) ?? "" })).toBeInTheDocument();
   });
 
   it("Desmarcar todos no cuenta un pausado, que ya carga desmarcado", async () => {
     store([{ ...papa, bought: true }, { ...leche, bought: true }]);
     await mount();
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    inShop();
     fireEvent.click(screen.getByRole("button", { name: "Desmarcar todos" }));
     expect(confirm).toHaveBeenCalledWith("¿Desmarcar 1 producto comprado?");
     expect(saved().map((i) => [i.id, i.bought])).toEqual([
@@ -328,20 +315,22 @@ describe("pausados fuera de las cuentas", () => {
     ]);
   });
 
-  it("Guardar compra de hoy no incluye pausados", async () => {
+  it("Terminar y guardar compra no incluye pausados", async () => {
     store([{ ...papa, bought: true }, { ...leche, bought: true }]);
     vi.spyOn(window, "confirm").mockReturnValue(false);
     await mount();
-    fireEvent.click(screen.getByRole("button", { name: "Guardar compra de hoy" }));
+    inShop();
+    fireEvent.click(screen.getByRole("button", { name: "Terminar y guardar compra" }));
     const [purchase] = JSON.parse(localStorage.getItem(HISTORY) ?? "null").purchases;
     expect(purchase.items.map((i: { id: string }) => i.id)).toEqual(["p"]);
     expect(purchase.spent).toBe(6000);
   });
 
-  it("Guardar compra de hoy sigue deshabilitado si lo único comprado está pausado", async () => {
+  it("Terminar y guardar compra sigue deshabilitado si lo único comprado está pausado", async () => {
     store([papa, { ...leche, bought: true }]);
     await mount();
-    expect(screen.getByRole("button", { name: "Guardar compra de hoy" })).toBeDisabled();
+    inShop();
+    expect(screen.getByRole("button", { name: "Terminar y guardar compra" })).toBeDisabled();
   });
 
   it("el JSON descargado conserva los pausados", async () => {
@@ -351,9 +340,9 @@ describe("pausados fuera de las cuentas", () => {
     Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: () => {} });
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     await mount();
-    fireEvent.click(screen.getByRole("button", { name: "Guardar copia de seguridad" }));
+    clickMenuAction("Guardar copia de seguridad");
     const data = JSON.parse(await blobs[0].text());
-    expect(data.version).toBe(4);
+    expect(data.version).toBe(5);
     expect(data.items.map((i: Item) => [i.id, i.paused])).toEqual([
       ["p", false],
       ["l", true],
@@ -369,7 +358,6 @@ describe("filtros sobre pausados", () => {
     await mount();
     search("arr");
     expect(pausedButton(1)).toBeInTheDocument();
-    expand(1);
     expect(screen.getByRole("button", { name: "Arroz" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Leche" })).not.toBeInTheDocument();
   });
@@ -379,7 +367,6 @@ describe("filtros sobre pausados", () => {
     await mount();
     fireEvent.change(screen.getByLabelText("Categoría"), { target: { value: "Nevera" } });
     expect(pausedButton(1)).toBeInTheDocument();
-    expand(1);
     expect(screen.getByRole("button", { name: "Leche" })).toBeInTheDocument();
   });
 
@@ -387,7 +374,6 @@ describe("filtros sobre pausados", () => {
     store([papa, leche, arroz]);
     await mount();
     fireEvent.click(within(screen.getByRole("group", { name: "Frecuencia" })).getByRole("checkbox", { name: "De vez en cuando" }));
-    expand(1);
     expect(screen.getByRole("button", { name: "Arroz" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Leche" })).not.toBeInTheDocument();
   });
@@ -402,7 +388,7 @@ describe("filtros sobre pausados", () => {
   it("'Ocultar comprados' no oculta los pausados", async () => {
     store([papa, { ...leche, bought: true }]);
     await mount();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Ocultar comprados" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Ocultar comprados" }));
     expect(pausedButton(1)).toBeInTheDocument();
   });
 

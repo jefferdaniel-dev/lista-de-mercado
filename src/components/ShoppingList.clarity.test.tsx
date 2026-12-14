@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Item } from "@/lib/types";
+import { openAppMenu } from "@/test-utils/menu";
 import { setViewport } from "@/test-utils/viewport";
 import ShoppingList from "./ShoppingList";
 
@@ -27,7 +28,7 @@ const papa = item({ id: "p", name: "Papa", emoji: "🥔", price: 3000, bought: t
 const leche = item({ id: "l", name: "Leche", price: 5000, priceMode: "total", frequency: "Quincenal" });
 const arroz = item({ id: "a", name: "Arroz", frequency: "Ocasional" });
 
-const store = (items: Item[]) => localStorage.setItem(KEY, JSON.stringify({ version: 4, items }));
+const store = (items: Item[]) => localStorage.setItem(KEY, JSON.stringify({ version: 5, items }));
 const nbsp = (text: string | null | undefined) => text?.replace(/\s/g, " ");
 
 async function mount() {
@@ -45,7 +46,7 @@ afterEach(() => vi.restoreAllMocks());
 describe("producto nuevo", () => {
   it("el campo Nombre va primero y recibe el foco", async () => {
     await mount();
-    fireEvent.click(screen.getByRole("button", { name: "Agregar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Agregar producto" }));
     const dialog = screen.getByRole("dialog", { name: "Agregar producto" });
     const name = within(dialog).getByLabelText("Nombre");
     expect(name).toHaveFocus();
@@ -116,11 +117,9 @@ describe("Terminar y guardar compra", () => {
 });
 
 describe("textos de la copia de seguridad", () => {
-  it("el menú ⋯ ofrece Guardar copia de seguridad y Restaurar copia", async () => {
+  it("el menú ☰ ofrece Guardar copia de seguridad y Restaurar copia", async () => {
     await mount();
-    const more = screen.getByRole("button", { name: "Más acciones" });
-    fireEvent.click(more);
-    const menu = within(document.getElementById(more.getAttribute("aria-controls")!)!);
+    const menu = openAppMenu();
     expect(menu.getByRole("button", { name: "Guardar copia de seguridad" })).toBeInTheDocument();
     expect(menu.getByRole("button", { name: "Restaurar copia" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /JSON/ })).not.toBeInTheDocument();
@@ -151,7 +150,7 @@ describe("frecuencia con textos claros", () => {
     await mount();
     fireEvent.click(screen.getByRole("button", { name: /^Filtros/ }));
     fireEvent.click(within(screen.getByRole("dialog", { name: "Filtros" })).getByRole("checkbox", { name: "De vez en cuando" }));
-    expect(localStorage.getItem("lista-mercado:filters")).toContain("Ocasional");
+    expect(localStorage.getItem("lista-mercado:filters-list")).toContain("Ocasional");
     expect(screen.queryByRole("button", { name: "Papa" })).not.toBeInTheDocument();
   });
 
@@ -197,7 +196,6 @@ describe("pausar un producto", () => {
   it("no avisa al guardar otros cambios de un producto ya pausado", async () => {
     store([papa, { ...leche, paused: true }]);
     await mount();
-    fireEvent.click(screen.getByRole("button", { name: /^Pausados/ }));
     fireEvent.click(screen.getByRole("button", { name: "Leche" }));
     const dialog = screen.getByRole("dialog", { name: "Detalle de Leche" });
     fireEvent.change(within(dialog).getByLabelText("Nota (opcional)"), { target: { value: "deshilachada" } });
@@ -213,7 +211,6 @@ describe("pausar un producto", () => {
   it("no avisa al reanudar", async () => {
     store([papa, { ...leche, paused: true }]);
     await mount();
-    fireEvent.click(screen.getByRole("button", { name: /^Pausados/ }));
     fireEvent.click(screen.getByRole("button", { name: "Leche" }));
     const dialog = screen.getByRole("dialog", { name: "Detalle de Leche" });
     fireEvent.click(within(dialog).getByRole("switch", { name: "No lo compro por ahora" }));
@@ -252,7 +249,7 @@ describe("resumen del celular", () => {
   it("cuenta los productos sin precio", async () => {
     await mount();
     expect(
-      screen.getByText((_, el) => el?.tagName === "P" && nbsp(el.textContent) === "$ 3.000 gastado · $ 5.000 falta · 1/3 · 1 sin precio"),
+      screen.getByText((_, el) => el?.tagName === "P" && nbsp(el.textContent) === "$ 3.000 gastado · $ 5.000 por comprar · 1 de 3 · 1 sin precio"),
     ).toBeInTheDocument();
   });
 

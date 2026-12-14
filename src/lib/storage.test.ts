@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import seed from "@/data/seed-items.json";
 import { DEFAULT_FILTERS } from "./filters";
 import {
   MAX_IMPORT_BYTES,
@@ -29,7 +28,7 @@ const valid: Item = {
   discount: null,
   paused: false,
   frequency: "Semanal",
-  category: "Nevera",
+  category: "Lácteos y huevos",
 };
 
 const v1 = {
@@ -39,7 +38,7 @@ const v1 = {
   bought: true,
   quantity: "2 bolsas = 1.5 Kg",
   frequency: "Semanal",
-  category: "Nevera",
+  category: "Lácteos y huevos",
 };
 
 const migrated: Item = {
@@ -55,7 +54,7 @@ const migrated: Item = {
   discount: null,
   paused: false,
   frequency: "Semanal",
-  category: "Nevera",
+  category: "Lácteos y huevos",
 };
 
 const KEY = "lista-mercado:items";
@@ -75,14 +74,10 @@ describe("items", () => {
     expect(loadItems()).toEqual({ items: [], canSave: true });
   });
 
-  it("parseItems(seed) es válido y devuelve []", () => {
-    expect(parseItems(seed)).toEqual([]);
-  });
-
-  it("guarda con versión 4, devuelve true y recarga devuelve los mismos items", () => {
+  it("guarda con versión 5, devuelve true y recarga devuelve los mismos items", () => {
     const withPrice: Item = { ...valid, price: 4500, discount: { type: "pct", value: 10 } };
     expect(saveItems([withPrice])).toBe(true);
-    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ version: 4, items: [withPrice] });
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ version: 5, items: [withPrice] });
     expect(loadItems()).toEqual({ items: [withPrice], canSave: true });
     expect(backups()).toEqual([]);
   });
@@ -123,7 +118,7 @@ describe("items", () => {
   });
 
   it("version no reconocida rescata y respalda, nunca devuelve el seed", () => {
-    const raw = JSON.stringify({ version: 5, items: [valid] });
+    const raw = JSON.stringify({ version: 6, items: [valid] });
     localStorage.setItem(KEY, raw);
     expect(loadItems().items).toEqual([valid]);
     expect(backups()).toEqual([raw]);
@@ -205,11 +200,11 @@ describe("migración v2 → v3", () => {
     expect(localStorage.getItem(KEY)).toBe(raw);
   });
 
-  it("guardar tras migrar deja v4 y el v2 original sigue en el backup", () => {
+  it("guardar tras migrar deja v5 y el v2 original sigue en el backup", () => {
     const raw = JSON.stringify({ version: 2, items: [v2Item] });
     localStorage.setItem(KEY, raw);
     saveItems(loadItems().items);
-    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ version: 4, items: [valid] });
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ version: 5, items: [valid] });
     expect(backups()).toEqual([raw]);
   });
 
@@ -268,12 +263,12 @@ describe("migración v1 → v2", () => {
     expect(localStorage.getItem(KEY)).toBe(raw);
   });
 
-  it("guardar tras migrar deja v4 y el original sigue en el backup", () => {
+  it("guardar tras migrar deja v5 y el original sigue en el backup", () => {
     const raw = JSON.stringify({ version: 1, items: [v1] });
     localStorage.setItem(KEY, raw);
     const { items } = loadItems();
     saveItems(items);
-    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ version: 4, items: [migrated] });
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ version: 5, items: [migrated] });
     expect(backups()).toEqual([raw]);
     expect(loadItems()).toEqual({ items: [migrated], canSave: true });
   });
@@ -322,7 +317,7 @@ describe("parseItems estricto", () => {
   it("no mezcla versiones en un objeto versionado", () => {
     expect(parseItems({ version: 1, items: [valid] })).toBeNull();
     expect(parseItems({ version: 2, items: [v1] })).toBeNull();
-    expect(parseItems({ version: 5, items: [valid] })).toBeNull();
+    expect(parseItems({ version: 6, items: [valid] })).toBeNull();
   });
 
   it("construye objetos nuevos solo con los campos del modelo", () => {
@@ -507,9 +502,9 @@ describe("vista", () => {
 });
 
 describe("exportar y respaldar", () => {
-  it("itemsToJson usa el mismo formato v4 que se guarda y parseItems lo lee", () => {
+  it("itemsToJson usa el mismo formato v5 que se guarda y parseItems lo lee", () => {
     const json = itemsToJson([valid]);
-    expect(JSON.parse(json)).toEqual({ version: 4, items: [valid] });
+    expect(JSON.parse(json)).toEqual({ version: 5, items: [valid] });
     expect(parseItems(JSON.parse(json))).toEqual([valid]);
   });
 

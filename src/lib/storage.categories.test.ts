@@ -38,14 +38,15 @@ const item = (id: string, category: string): Item => ({
 });
 
 const OLD = ["Frutas", "Verduras", "Carnes", "Nevera", "Abarrotes", "Limpieza"];
-const NEW = ["Frutas y verduras", "Frutas y verduras", "Carnes y pescado", "Nevera", "Despensa", "Aseo del hogar"];
+// En la v5 Nevera sale: su producto pasa a la categoría que diga el nombre ("i3" no dice nada: Otros).
+const NEW = ["Frutas y verduras", "Frutas y verduras", "Carnes y pescado", "Otros", "Despensa", "Aseo del hogar"];
 const oldItems = OLD.map((c, i) => item(`i${i}`, c));
 
 beforeEach(() => localStorage.clear());
 afterEach(() => vi.restoreAllMocks());
 
-describe("migración de la lista a la versión 4", () => {
-  it("convierte los nombres de una lista v3 guardada, conserva Nevera y respalda el original", () => {
+describe("migración de la lista", () => {
+  it("convierte los nombres de una lista v3 guardada y respalda el original", () => {
     const raw = JSON.stringify({ version: 3, items: oldItems });
     localStorage.setItem(ITEMS, raw);
     const loaded = loadItems();
@@ -55,11 +56,37 @@ describe("migración de la lista a la versión 4", () => {
     expect(localStorage.getItem(ITEMS)).toBe(raw);
   });
 
-  it("guarda en versión 4 y un v4 no se vuelve a convertir", () => {
-    saveItems([item("a", "Carnes")]);
-    expect(JSON.parse(localStorage.getItem(ITEMS) ?? "null").version).toBe(4);
-    expect(loadItems().items[0].category).toBe("Carnes");
+  it("guarda en versión 5 y un v5 no se vuelve a convertir, aunque use Nevera", () => {
+    saveItems([item("a", "Carnes"), item("b", "Nevera")]);
+    expect(JSON.parse(localStorage.getItem(ITEMS) ?? "null").version).toBe(5);
+    expect(loadItems().items.map((i) => i.category)).toEqual(["Carnes", "Nevera"]);
     expect(backups("lista-mercado:items-backup:")).toEqual([]);
+  });
+
+  it("un v4 guardado mueve Nevera y Congelados según el nombre, renombra Bebé, respalda y no toca lo demás", () => {
+    const named = (id: string, name: string, category: string) => ({ ...item(id, category), name });
+    const raw = JSON.stringify({
+      version: 4,
+      items: [
+        named("a", "Yogur griego", "Nevera"),
+        named("b", "Camarones", "Congelados"),
+        named("c", "Pañales", "Bebé"),
+        named("d", "Hielo", "Congelados"),
+        named("e", "Leche", "Carnes"),
+      ],
+    });
+    localStorage.setItem(ITEMS, raw);
+    const loaded = loadItems();
+    expect(loaded.canSave).toBe(true);
+    expect(loaded.items.map((i) => i.category)).toEqual([
+      "Lácteos y huevos",
+      "Carnes y pescado",
+      "Cuidado del bebé",
+      "Otros",
+      "Carnes",
+    ]);
+    expect(backups("lista-mercado:items-backup:").map((k) => localStorage.getItem(k))).toEqual([raw]);
+    expect(localStorage.getItem(ITEMS)).toBe(raw);
   });
 
   it("convierte también un respaldo JSON v3, v2, v1 y un arreglo suelto", () => {
@@ -68,14 +95,15 @@ describe("migración de la lista a la versión 4", () => {
     expect(parseItems({ version: 2, items: oldItems })?.map((i) => i.category)).toEqual(NEW);
     expect(parseItems({ version: 1, items: [v1] })?.[0].category).toBe("Despensa");
     expect(parseItems(oldItems)?.map((i) => i.category)).toEqual(NEW);
-    expect(parseItems({ version: 4, items: oldItems })?.map((i) => i.category)).toEqual(OLD);
+    expect(parseItems({ version: 4, items: oldItems })?.map((i) => i.category)).toEqual([...OLD.slice(0, 3), "Otros", ...OLD.slice(4)]);
+    expect(parseItems({ version: 5, items: oldItems })?.map((i) => i.category)).toEqual(OLD);
   });
 
   it("acepta categorías propias de 1 a 40 caracteres y rechaza el resto", () => {
-    expect(parseItems({ version: 4, items: [item("a", "Snacks")] })).toHaveLength(1);
-    expect(parseItems({ version: 4, items: [item("a", "a".repeat(40))] })).toHaveLength(1);
-    expect(parseItems({ version: 4, items: [item("a", "")] })).toBeNull();
-    expect(parseItems({ version: 4, items: [item("a", "a".repeat(41))] })).toBeNull();
+    expect(parseItems({ version: 5, items: [item("a", "Snacks")] })).toHaveLength(1);
+    expect(parseItems({ version: 5, items: [item("a", "a".repeat(40))] })).toHaveLength(1);
+    expect(parseItems({ version: 5, items: [item("a", "")] })).toBeNull();
+    expect(parseItems({ version: 5, items: [item("a", "a".repeat(41))] })).toBeNull();
   });
 });
 
@@ -87,7 +115,7 @@ describe("lista de categorías", () => {
 
   it("guarda y lee nombre y orden", () => {
     expect(saveCategories(["B", "A"])).toBe(true);
-    expect(JSON.parse(localStorage.getItem(CATS) ?? "null")).toEqual({ version: 1, categories: ["B", "A"] });
+    expect(JSON.parse(localStorage.getItem(CATS) ?? "null")).toEqual({ version: 2, categories: ["B", "A"] });
     expect(loadCategories([])).toEqual(["B", "A"]);
   });
 
@@ -96,8 +124,15 @@ describe("lista de categorías", () => {
     expect(loadCategories([item("1", "Z")])).toEqual(["A", "Z"]);
   });
 
+  it("una lista v1 guardada pierde Nevera y Congelados, renombra Bebé y se respalda", () => {
+    const raw = JSON.stringify({ version: 1, categories: ["Otros", "Nevera", "Congelados", "Bebé", "Snacks"] });
+    localStorage.setItem(CATS, raw);
+    expect(loadCategories([])).toEqual(["Otros", "Cuidado del bebé", "Snacks"]);
+    expect(backups("lista-mercado:categories-backup:").map((k) => localStorage.getItem(k))).toEqual([raw]);
+  });
+
   it("si la guardada es inválida se rescatan los nombres válidos, se respalda y no se pierde nada", () => {
-    const raw = JSON.stringify({ version: 1, categories: ["A", "", " A ", 3, "B"] });
+    const raw = JSON.stringify({ version: 2, categories: ["A", "", " A ", 3, "B"] });
     localStorage.setItem(CATS, raw);
     expect(loadCategories([])).toEqual(["A", "B"]);
     expect(backups("lista-mercado:categories-backup:").map((k) => localStorage.getItem(k))).toEqual([raw]);
@@ -158,11 +193,11 @@ describe("historial", () => {
 });
 
 describe("respaldo JSON", () => {
-  it("exporta versión 4 con la lista de categorías", () => {
+  it("exporta versión 5 con la lista de categorías", () => {
     saveCategories(["B", "A"]);
     const out = JSON.parse(exportJson([item("a", "A")]));
-    expect(out.version).toBe(4);
-    expect(out.categories).toEqual({ version: 1, categories: ["B", "A"] });
+    expect(out.version).toBe(5);
+    expect(out.categories).toEqual({ version: 2, categories: ["B", "A"] });
   });
 
   it("un respaldo sin categorías sigue cargando", () => {
@@ -202,7 +237,7 @@ describe("nombres que solo cambian en mayúsculas o espacios", () => {
   const used = [item("a", "otros"), item("b", " Otros"), item("c", "Otros ")];
 
   it("recorta la categoría del producto, del historial y del filtro", () => {
-    expect(parseItems({ version: 4, items: [item("a", " Snacks ")] })?.[0].category).toBe("Snacks");
+    expect(parseItems({ version: 5, items: [item("a", " Snacks ")] })?.[0].category).toBe("Snacks");
     localStorage.setItem(
       HISTORY,
       JSON.stringify({ version: 2, purchases: [{ id: "c", date: "2026-12-01", spent: 0, items: [{ id: "p", name: "P", emoji: "x", category: " Bebé ", amount: 1, unit: "kg", price: null, priceMode: "unit", discount: null, total: null }] }] }),
@@ -214,7 +249,7 @@ describe("nombres que solo cambian en mayúsculas o espacios", () => {
 
   it("la ida y vuelta del respaldo no da null y la lista guardada no genera copia", () => {
     saveCategories(["Otros"]);
-    const loaded = parseItems({ version: 4, items: used })!;
+    const loaded = parseItems({ version: 5, items: used })!;
     expect(loaded.map((i) => i.category)).toEqual(["otros", "Otros", "Otros"]);
     const parsed = parseImport(JSON.parse(exportJson(loaded)));
     expect(parsed).not.toBeNull();
@@ -229,7 +264,7 @@ describe("nombres que solo cambian en mayúsculas o espacios", () => {
     const parsed = parseImport({ version: 4, items: [], categories: { version: 1, categories: [" Otros ", "otros"] } });
     expect(parsed?.categories).toEqual(["Otros", "otros"]);
     expect(parseImport({ version: 4, items: [], categories: { version: 1, categories: ["Otros", " Otros "] } })).toBeNull();
-    localStorage.setItem(CATS, JSON.stringify({ version: 1, categories: ["A", " A", "B "] }));
+    localStorage.setItem(CATS, JSON.stringify({ version: 2, categories: ["A", " A", "B "] }));
     expect(loadCategories([])).toEqual(["A", "B"]);
   });
 

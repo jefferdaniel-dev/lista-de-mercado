@@ -4,10 +4,12 @@ import { DEFAULT_CATEGORIES } from "@/lib/categories";
 import type { Item } from "@/lib/types";
 import { setViewport } from "@/test-utils/viewport";
 import ShoppingList from "./ShoppingList";
+import { clickMenuAction, inShop } from "@/test-utils/menu";
 
 const ITEMS = "lista-mercado:items";
 const CATS = "lista-mercado:categories";
 const FILTERS = "lista-mercado:filters";
+const LIST_FILTERS = "lista-mercado:filters-list";
 
 const item = (over: Partial<Item>): Item => ({
   id: "x",
@@ -41,7 +43,7 @@ async function mount() {
 
 const optionsOf = (select: HTMLElement) => within(select).getAllByRole("option").map((o) => o.textContent);
 const openPanel = () => {
-  fireEvent.click(screen.getByRole("button", { name: "Categorías" }));
+  clickMenuAction("Categorías");
   return within(screen.getByRole("dialog", { name: "Categorías" }));
 };
 const newOption = (detail: ReturnType<typeof within>) =>
@@ -64,7 +66,7 @@ describe("categorías en la lista", () => {
     expect(optionsOf(screen.getByLabelText("Categoría"))).toEqual(["Categoría: todas", ...DEFAULT_CATEGORIES]);
   });
 
-  it("una lista v3 se migra: nombres nuevos, Nevera al final con sus productos y copia antes", async () => {
+  it("una lista v3 se migra: nombres nuevos, lo de Nevera pasa a su categoría por nombre y copia antes", async () => {
     const raw = JSON.stringify({
       version: 3,
       items: [
@@ -78,8 +80,9 @@ describe("categorías en la lista", () => {
     const table = within(screen.getByRole("table"));
     expect(table.getByText("Despensa")).toBeInTheDocument();
     expect(table.getByText("Frutas y verduras")).toBeInTheDocument();
-    expect(table.getByText("Nevera")).toBeInTheDocument();
-    expect(optionsOf(screen.getByLabelText("Categoría")).at(-1)).toBe("Nevera");
+    expect(table.getByText("Lácteos y huevos")).toBeInTheDocument();
+    expect(table.queryByText("Nevera")).not.toBeInTheDocument();
+    expect(optionsOf(screen.getByLabelText("Categoría"))).not.toContain("Nevera");
     const backups = Object.keys(localStorage).filter((k) => k.startsWith("lista-mercado:items-backup:"));
     expect(backups.map((k) => localStorage.getItem(k))).toEqual([raw]);
   });
@@ -96,17 +99,17 @@ describe("categorías en la lista", () => {
     store([item({ id: "a", name: "Arroz", category: "Despensa" })], 4);
     localStorage.setItem(FILTERS, JSON.stringify({ search: "", hideBought: false, category: "Abarrotes", frequency: [] }));
     await mount();
+    inShop();
     expect(screen.getByLabelText("Categoría")).toHaveValue("Despensa");
   });
 });
 
 describe("panel Categorías", () => {
-  it("se abre desde el menú ⋯ en pantallas angostas y devuelve el foco al cerrar", async () => {
+  it("se abre desde el menú ☰ en pantallas angostas y devuelve el foco al cerrar", async () => {
     setViewport("narrow");
     await mount();
-    const more = screen.getByRole("button", { name: "Más acciones" });
-    fireEvent.click(more);
-    fireEvent.click(within(document.getElementById(more.getAttribute("aria-controls")!)!).getByRole("button", { name: "Categorías" }));
+    const more = screen.getByRole("button", { name: "Abrir menú" });
+    clickMenuAction("Categorías");
     expect(screen.getByRole("dialog", { name: "Categorías" })).toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole("dialog", { name: "Categorías" }), { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Categorías" })).not.toBeInTheDocument();
@@ -133,7 +136,7 @@ describe("panel Categorías", () => {
     expect(savedItems().filter((i) => i.category === "Lácteos").map((i) => i.id)).toEqual(["l", "q"]);
     expect(savedCategories()[2]).toBe("Lácteos");
     expect(screen.getByLabelText("Categoría")).toHaveValue("Lácteos");
-    expect(JSON.parse(localStorage.getItem(FILTERS)!).category).toBe("Lácteos");
+    expect(JSON.parse(localStorage.getItem(LIST_FILTERS)!).category).toBe("Lácteos");
   });
 
   it("subir y bajar cambian el orden del filtro", async () => {
@@ -268,7 +271,7 @@ describe("respaldo JSON con categorías", () => {
     await mount();
     await loadFile(
       JSON.stringify({
-        version: 4,
+        version: 5,
         items: [item({ id: "a", name: "Arroz", category: "Granos" })],
         categories: { version: 1, categories: ["Zeta", "Alfa"] },
       }),
@@ -280,8 +283,8 @@ describe("respaldo JSON con categorías", () => {
 
   it("una categoría usada que falta en la lista guardada se agrega sola", async () => {
     localStorage.setItem(CATS, JSON.stringify({ version: 1, categories: ["Alfa"] }));
-    store([item({ category: "Alfa" }), item({ id: "z", name: "Zumo", category: "Nevera" })]);
+    store([item({ category: "Alfa" }), item({ id: "z", name: "Zumo", category: "Granos" })]);
     await mount();
-    expect(optionsOf(screen.getByLabelText("Categoría"))).toEqual(["Categoría: todas", "Alfa", "Nevera"]);
+    expect(optionsOf(screen.getByLabelText("Categoría"))).toEqual(["Categoría: todas", "Alfa", "Granos"]);
   });
 });

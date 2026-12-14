@@ -1,11 +1,9 @@
+import type { ReactNode } from "react";
 import { formatCOP, itemTotal } from "@/lib/pricing";
 import { FREQUENCY_LABELS, type Category, type Frequency, type Item } from "@/lib/types";
 
-const FREQUENCY_TONES: Record<Frequency, string> = {
-  Semanal: "bg-orange/15 text-orange border-orange/35",
-  Quincenal: "bg-yellow/15 text-yellow border-yellow/35",
-  Ocasional: "bg-blue/15 text-blue border-blue/35",
-};
+// La frecuencia va en gris: el amarillo queda solo para "Pausado" y el verde para "Comprado".
+const FREQUENCY_TONE = "bg-fg-dark/10 text-fg-dark border-fg-dark/35";
 
 // Las categorías son del usuario: el color sale del nombre, así cada una conserva el suyo.
 const CATEGORY_TONES = [
@@ -25,7 +23,7 @@ function categoryTone(name: string): string {
 
 export function Tag(props: { frequency: Frequency } | { category: Category }) {
   const isFrequency = "frequency" in props;
-  const tone = isFrequency ? FREQUENCY_TONES[props.frequency] : categoryTone(props.category);
+  const tone = isFrequency ? FREQUENCY_TONE : categoryTone(props.category);
   return (
     <span
       className={`inline-block whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold ${tone}`}
@@ -113,6 +111,67 @@ export function CheckCircle({
           <path d="M5 12l5 5L20 7" />
         </svg>
       )}
+    </button>
+  );
+}
+
+export function StatusPill({ item }: { item: Item }) {
+  if (item.paused) {
+    return (
+      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-yellow/40 bg-yellow/15 px-2 py-0.5 text-xs font-semibold text-yellow">
+        <PauseIcon size={11} />
+        Pausado
+      </span>
+    );
+  }
+  if (!item.bought) return null;
+  return (
+    <span className="whitespace-nowrap rounded-full border border-green/40 bg-green/15 px-2 py-0.5 text-xs font-semibold text-green">
+      Comprado
+    </span>
+  );
+}
+
+const icon = (size: number, children: ReactNode) => (
+  <svg
+    aria-hidden="true"
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    {children}
+  </svg>
+);
+
+export const PauseIcon = ({ size = 18 }: { size?: number }) => icon(size, <path d="M9 5v14M15 5v14" />);
+export const PlayIcon = ({ size = 18 }: { size?: number }) => icon(size, <path d="M7 5l12 7-12 7z" />);
+
+// Pausar: el producto sale de la compra y de los totales, pero no se borra. Reanudar lo devuelve.
+export function PauseButton({
+  item,
+  onPause,
+  className = "",
+}: {
+  item: Item;
+  onPause: (id: string) => void;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={`${item.paused ? "Reanudar" : "Pausar"} ${item.name}`}
+      title={item.paused ? "Reanudar" : "Pausar"}
+      onClick={() => onPause(item.id)}
+      className={`inline-flex size-11 flex-none items-center justify-center rounded-lg hover:bg-bg-highlight sm:size-10 ${
+        item.paused ? "text-yellow" : "text-fg-dark"
+      } ${className}`}
+    >
+      {item.paused ? <PlayIcon /> : <PauseIcon />}
     </button>
   );
 }
