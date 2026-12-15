@@ -96,38 +96,53 @@ describe("pausar rápido en Lista", () => {
     await mount();
     inShop();
     expect(screen.queryByRole("button", { name: "Pausar Leche" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Más opciones: Leche" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Editar Leche" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Eliminar Leche" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Comprado: Leche" })).toBeInTheDocument();
   });
 });
 
-describe("menú ⋯ de cada fila", () => {
+describe("botones de cada fila en el celular", () => {
   beforeEach(() => setViewport("narrow"));
+
+  it("Pausar, Editar y Eliminar están a la vista, sin menú ⋯", async () => {
+    await mount();
+    expect(screen.getByRole("button", { name: "Pausar Leche" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Editar Leche" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Eliminar Leche" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Más opciones/ })).not.toBeInTheDocument();
+  });
 
   it("Editar abre el detalle", async () => {
     await mount();
-    fireEvent.click(screen.getByRole("button", { name: "Más opciones: Leche" }));
-    fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Editar Leche" }));
     expect(screen.getByRole("dialog", { name: "Detalle de Leche" })).toBeInTheDocument();
   });
 
   it("Eliminar pide confirmación y lo quita", async () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     await mount();
-    fireEvent.click(screen.getByRole("button", { name: "Más opciones: Leche" }));
-    fireEvent.click(screen.getByRole("button", { name: "Eliminar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Eliminar Leche" }));
     expect(confirm).toHaveBeenCalledWith('¿Eliminar "Leche" de la lista?');
     expect(saved().map((i) => i.id)).toEqual(["q", "p"]);
   });
 
-  it("Escape lo cierra y devuelve el foco al botón ⋯", async () => {
+  it("los pausados también tienen los tres botones", async () => {
+    store([{ ...leche, paused: true }, queso]);
     await mount();
-    const more = screen.getByRole("button", { name: "Más opciones: Leche" });
-    fireEvent.click(more);
-    expect(more).toHaveAttribute("aria-expanded", "true");
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(more).toHaveAttribute("aria-expanded", "false");
-    expect(more).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Reanudar Leche" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Editar Leche" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Eliminar Leche" })).toBeInTheDocument();
+  });
+
+  it("la Lista no muestra cantidad ni precio; Modo compra sí", async () => {
+    await mount();
+    const row = () => within(screen.getByRole("button", { name: "Leche" }).closest("li")!);
+    expect(row().queryByText("1 und")).not.toBeInTheDocument();
+    expect(row().queryByText(/5\.000/)).not.toBeInTheDocument();
+    inShop();
+    expect(row().getByText("1 und")).toBeInTheDocument();
+    expect(row().getByText(/5\.000/)).toBeInTheDocument();
   });
 });
 
@@ -157,6 +172,29 @@ describe("acciones con lo filtrado", () => {
     ]);
     fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
     expect(saved().every((i) => !i.paused)).toBe(true);
+  });
+
+  it("si el filtro incluye pausados, Reanudar todos los devuelve y se puede deshacer", async () => {
+    store([{ ...leche, paused: true }, { ...queso, paused: true }, { ...pan, paused: true }]);
+    await mount();
+    fireEvent.change(category(), { target: { value: "Lácteos y huevos" } });
+    const group = within(batch()!);
+    expect(group.queryByRole("button", { name: /^Pausar todos/ })).not.toBeInTheDocument();
+    fireEvent.click(group.getByRole("button", { name: "Reanudar todos (2)" }));
+    expect(saved().map((i) => [i.id, i.paused])).toEqual([
+      ["l", false],
+      ["q", false],
+      ["p", true],
+    ]);
+    expect(screen.getByText("2 productos de vuelta en la lista")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
+    expect(saved().every((i) => i.paused)).toBe(true);
+  });
+
+  it("sin pausados en el filtro no sale Reanudar todos", async () => {
+    await mount();
+    fireEvent.change(category(), { target: { value: "Lácteos y huevos" } });
+    expect(within(batch()!).queryByRole("button", { name: /^Reanudar todos/ })).not.toBeInTheDocument();
   });
 
   it("Eliminar todos pide confirmación, guarda una copia y se puede deshacer", async () => {

@@ -178,6 +178,13 @@ export default function ShoppingList() {
     offerUndo(`${plural(ids.size, "producto")} en pausa. Los ves en «Pausados».`, items);
   }
 
+  function resumeFiltered() {
+    const ids = new Set(pausedVisible.map((i) => i.id));
+    notices.clear();
+    commit(items.map((i) => (ids.has(i.id) ? { ...i, paused: false, bought: false } : i)));
+    offerUndo(`${plural(ids.size, "producto")} de vuelta en la lista`, items);
+  }
+
   function deleteFiltered() {
     const ids = new Set(filtered.map((i) => i.id));
     if (!window.confirm(`¿Eliminar ${plural(ids.size, "producto")} de la lista?`)) return;
@@ -342,6 +349,11 @@ export default function ShoppingList() {
                     {visible.length > 0 && (
                       <button type="button" onClick={pauseFiltered} className={BUTTON}>
                         Pausar todos ({visible.length})
+                      </button>
+                    )}
+                    {pausedVisible.length > 0 && (
+                      <button type="button" onClick={resumeFiltered} className={BUTTON}>
+                        Reanudar todos ({pausedVisible.length})
                       </button>
                     )}
                     <button

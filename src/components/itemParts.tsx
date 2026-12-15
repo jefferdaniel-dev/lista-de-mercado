@@ -150,6 +150,23 @@ const icon = (size: number, children: ReactNode) => (
 
 export const PauseIcon = ({ size = 18 }: { size?: number }) => icon(size, <path d="M9 5v14M15 5v14" />);
 export const PlayIcon = ({ size = 18 }: { size?: number }) => icon(size, <path d="M7 5l12 7-12 7z" />);
+export const EditIcon = ({ size = 18 }: { size?: number }) =>
+  icon(
+    size,
+    <>
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+    </>,
+  );
+export const TrashIcon = ({ size = 18 }: { size?: number }) =>
+  icon(
+    size,
+    <>
+      <path d="M3 6h18" />
+      <path d="M8 6V4h8v2" />
+      <path d="M19 6l-1 14H6L5 6" />
+    </>,
+  );
 
 // Pausar: el producto sale de la compra y de los totales, pero no se borra. Reanudar lo devuelve.
 export function PauseButton({

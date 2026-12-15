@@ -247,3 +247,5 @@
 - PR #4 unido a main con merge commit b622afc a pedido del usuario; Vercel publicó producción. Revisado en vivo a 500 px y 1280 px.
 - Visto en vivo: en el celular, con una lista corta, el botón Agregar tapaba "Licencia MIT" del pie. Cambio: el espacio para lo fijo de abajo pasa de `main` (`pb-40`) al pie (`Footer.tsx`), según `data-bottom-ui` de `main` (Lista `pb-24`, Modo compra `pb-40`, solo bajo 640 px). Con la lista vacía no hay nada fijo y el pie no suma espacio. Escritorio igual.
 - `npx vitest run` 661 pruebas, lint y build en verde.
+- Pedido del usuario en la misma rama: "Reanudar todos (N)" en las acciones con lo filtrado cuando el filtro incluye pausados; en las filas del celular en Lista, Pausar, Editar y Eliminar a la vista (se quita el menú ⋯) y sin cantidad ni precio, que siguen en Modo compra y en el detalle (D24 actualizada). Íconos `EditIcon` y `TrashIcon` compartidos con la tabla. Escritorio igual.
+- `npx vitest run` 665 pruebas, lint y build en verde.
