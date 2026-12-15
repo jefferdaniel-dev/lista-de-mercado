@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Item } from "@/lib/types";
 import { inShop, openAppMenu } from "@/test-utils/menu";
 import { setViewport } from "@/test-utils/viewport";
+import Footer from "./Footer";
 import ShoppingList from "./ShoppingList";
 
 const KEY = "lista-mercado:items";
@@ -488,9 +489,28 @@ describe("botón flotante", () => {
     expect(screen.getByRole("button", { name: "Agregar producto" }).parentElement).toHaveClass("bottom-24");
   });
 
-  it("la página deja espacio al final para que no tape el último producto", async () => {
+  it("el pie de página deja espacio debajo para que el botón no tape su texto ni el último producto", async () => {
+    render(
+      <>
+        <ShoppingList />
+        <Footer />
+      </>,
+    );
+    await screen.findByRole("region", { name: "Resumen de gasto" });
+    expect(document.querySelector("main[data-bottom-ui=list] ~ footer")).toBe(screen.getByRole("contentinfo"));
+    expect(screen.getByRole("contentinfo")).toHaveClass("max-sm:[main[data-bottom-ui=list]~&]:pb-24");
+  });
+
+  it("en Modo compra el espacio del pie cubre también la barra de guardar", async () => {
     await mount();
-    expect(screen.getByRole("main")).toHaveClass("pb-40");
+    inShop();
+    expect(screen.getByRole("main")).toHaveAttribute("data-bottom-ui", "shop");
+  });
+
+  it("con la lista vacía no hay nada fijo abajo y el pie no suma espacio", async () => {
+    store([]);
+    await mount();
+    expect(screen.getByRole("main")).not.toHaveAttribute("data-bottom-ui");
   });
 
   it("abre el alta de un producto", async () => {
