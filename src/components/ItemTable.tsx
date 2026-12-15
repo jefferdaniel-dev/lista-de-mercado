@@ -1,5 +1,5 @@
 import type { Item } from "@/lib/types";
-import { PauseButton, Price, Tag, quantityLabel, unitPriceLabel } from "./itemParts";
+import { EditIcon, PauseButton, Price, Tag, TrashIcon, quantityLabel, unitPriceLabel } from "./itemParts";
 
 type Props = {
   items: Item[];
@@ -102,10 +102,7 @@ export default function ItemTable({ items, onToggle, onOpen, onDelete, onPause, 
                   }}
                   className="inline-flex size-10 items-center justify-center rounded-lg text-fg-dark hover:bg-bg-highlight"
                 >
-                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M12 20h9" />
-                    <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-                  </svg>
+                  <EditIcon size={16} />
                 </button>
                 <PauseButton item={item} onPause={onPause} />
                 <button
@@ -114,11 +111,7 @@ export default function ItemTable({ items, onToggle, onOpen, onDelete, onPause, 
                   onClick={() => onDelete(item.id)}
                   className="inline-flex size-10 items-center justify-center rounded-lg text-red hover:bg-bg-highlight"
                 >
-                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M3 6h18" />
-                    <path d="M8 6V4h8v2" />
-                    <path d="M19 6l-1 14H6L5 6" />
-                  </svg>
+                  <TrashIcon size={16} />
                 </button>
               </td>
             </tr>

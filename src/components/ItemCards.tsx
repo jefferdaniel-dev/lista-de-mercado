@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
 import type { Item } from "@/lib/types";
-import { CheckCircle, PauseButton, Price, StatusPill, Tag, quantityLabel } from "./itemParts";
+import { CheckCircle, EditIcon, PauseButton, Price, StatusPill, Tag, TrashIcon, quantityLabel } from "./itemParts";
 
 type Props = {
   items: Item[];
@@ -14,62 +13,7 @@ type Props = {
   paused?: boolean;
 };
 
-const MENU_ITEM = "h-11 w-full rounded-lg px-3 text-left text-sm hover:bg-bg-highlight";
-
-// ⋯ de cada fila de la Lista: Editar y Eliminar, para que la fila no se llene de botones.
-function RowMenu({ item, onOpen, onDelete }: { item: Item; onOpen: (id: string) => void; onDelete: (id: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
-  const menuId = useId();
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setOpen(false);
-      button.current?.focus();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open]);
-
-  function run(action: () => void) {
-    setOpen(false);
-    button.current?.focus();
-    action();
-  }
-
-  return (
-    // Abierto sube por encima de las filas de abajo, que también tienen botones con z-10.
-    <div className={`relative flex-none ${open ? "z-40" : "z-10"}`}>
-      <button
-        ref={button}
-        type="button"
-        aria-label={`Más opciones: ${item.name}`}
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        onClick={() => setOpen(!open)}
-        className="flex size-11 items-center justify-center rounded-lg text-xl text-fg-dark hover:bg-bg-highlight"
-      >
-        <span aria-hidden="true">⋯</span>
-      </button>
-      {open && <div aria-hidden="true" onClick={() => setOpen(false)} className="fixed inset-0 z-20" />}
-      {open && (
-        <div
-          id={menuId}
-          className="absolute right-0 top-full z-30 mt-1 flex w-40 flex-col rounded-xl border border-fg-dark/60 bg-bg-dark p-1 shadow-2xl"
-        >
-          <button type="button" onClick={() => run(() => onOpen(item.id))} className={`${MENU_ITEM} text-fg`}>
-            Editar
-          </button>
-          <button type="button" onClick={() => run(() => onDelete(item.id))} className={`${MENU_ITEM} text-red`}>
-            Eliminar
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
+const ICON_BUTTON = "inline-flex size-11 flex-none items-center justify-center rounded-lg hover:bg-bg-highlight";
 
 const CHECK = (
   <svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
@@ -79,7 +23,9 @@ const CHECK = (
 
 // Filas compactas para celular. El botón del nombre se estira (after:inset-0) para que tocar la fila
 // abra el detalle; los botones de la fila quedan por encima (z-10) y hacen solo lo suyo.
-// En la Lista el emoji es el botón de comprado; en Modo compra lo es el círculo de la derecha.
+// En la Lista el emoji es el botón de comprado y a la derecha van Pausar, Editar y Eliminar a la vista;
+// la cantidad y el precio solo salen en Modo compra, para que el nombre tenga espacio.
+// En Modo compra el botón de comprado es el círculo de la derecha.
 export default function ItemCards({ items, variant, onToggle, onOpen, onDelete, onPause, paused = false }: Props) {
   const shop = variant === "shop";
   return (
@@ -135,10 +81,10 @@ export default function ItemCards({ items, variant, onToggle, onOpen, onDelete, 
               >
                 {item.name}
               </button>
-              <Price item={item} className={item.bought ? "opacity-70" : ""} />
+              {shop && <Price item={item} className={item.bought ? "opacity-70" : ""} />}
             </div>
             <div className="flex flex-wrap items-center gap-1.5 text-sm text-fg-dark">
-              <span className="mr-0.5">{quantityLabel(item)}</span>
+              {shop && <span className="mr-0.5">{quantityLabel(item)}</span>}
               {!shop && <StatusPill item={item} />}
               {!shop && <Tag frequency={item.frequency} />}
               <Tag category={item.category} />
@@ -152,8 +98,34 @@ export default function ItemCards({ items, variant, onToggle, onOpen, onDelete, 
               className="relative z-10"
             />
           )}
-          {!shop && onPause && <PauseButton item={item} onPause={onPause} className="relative z-10" />}
-          {!shop && onDelete && <RowMenu item={item} onOpen={onOpen} onDelete={onDelete} />}
+          {!shop && (
+            <div className="relative z-10 -mr-1.5 flex flex-none items-center">
+              {onPause && <PauseButton item={item} onPause={onPause} />}
+              <button
+                type="button"
+                aria-label={`Editar ${item.name}`}
+                title="Editar"
+                onClick={(e) => {
+                  e.currentTarget.focus();
+                  onOpen(item.id);
+                }}
+                className={`${ICON_BUTTON} text-fg-dark`}
+              >
+                <EditIcon />
+              </button>
+              {onDelete && (
+                <button
+                  type="button"
+                  aria-label={`Eliminar ${item.name}`}
+                  title="Eliminar"
+                  onClick={() => onDelete(item.id)}
+                  className={`${ICON_BUTTON} text-red`}
+                >
+                  <TrashIcon />
+                </button>
+              )}
+            </div>
+          )}
         </li>
       ))}
     </ul>

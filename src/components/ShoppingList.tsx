@@ -178,6 +178,13 @@ export default function ShoppingList() {
     offerUndo(`${plural(ids.size, "producto")} en pausa. Los ves en «Pausados».`, items);
   }
 
+  function resumeFiltered() {
+    const ids = new Set(pausedVisible.map((i) => i.id));
+    notices.clear();
+    commit(items.map((i) => (ids.has(i.id) ? { ...i, paused: false, bought: false } : i)));
+    offerUndo(`${plural(ids.size, "producto")} de vuelta en la lista`, items);
+  }
+
   function deleteFiltered() {
     const ids = new Set(filtered.map((i) => i.id));
     if (!window.confirm(`¿Eliminar ${plural(ids.size, "producto")} de la lista?`)) return;
@@ -236,7 +243,11 @@ export default function ShoppingList() {
             : []
         }
       />
-      <main className={`mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 pb-40 pt-6 sm:px-6 sm:pt-8 ${shopping ? "sm:pb-28" : "sm:pb-8"}`}>
+      {/* Lo que va fijo abajo en el celular (botón Agregar, barra de guardar) lo despeja el pie de página (Footer). */}
+      <main
+        data-bottom-ui={loaded && items.length > 0 ? (shopping ? "shop" : "list") : undefined}
+        className={`mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 pb-8 pt-6 sm:px-6 sm:pt-8 ${shopping ? "sm:pb-28" : "sm:pb-8"}`}
+      >
         <header className="flex items-start justify-between gap-3 sm:items-center sm:gap-4">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <h1 ref={heading} tabIndex={-1} className="text-2xl font-bold sm:text-3xl">
@@ -338,6 +349,11 @@ export default function ShoppingList() {
                     {visible.length > 0 && (
                       <button type="button" onClick={pauseFiltered} className={BUTTON}>
                         Pausar todos ({visible.length})
+                      </button>
+                    )}
+                    {pausedVisible.length > 0 && (
+                      <button type="button" onClick={resumeFiltered} className={BUTTON}>
+                        Reanudar todos ({pausedVisible.length})
                       </button>
                     )}
                     <button
