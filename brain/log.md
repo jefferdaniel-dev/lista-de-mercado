@@ -235,3 +235,10 @@
 - Reportado por el usuario con captura de producción: con letra grande, el resumen largo (T28 sumó "· N sin precio") bajaba el "⋯" a otra fila a la izquierda y su menú se abría fuera de la pantalla.
 - Cambio: en móvil el encabezado ya no envuelve (título `min-w-0 flex-1`, menú `shrink-0`); el panel tiene `max-w-[calc(100vw-2rem)]`. Escritorio igual. Archivos: `ShoppingList.tsx`, `MoreMenu.tsx`.
 - Navegador (127.0.0.1:3107, 78 productos sintéticos, 73 sin precio, Modo compra): a 360 px con letra 100% y 130% el botón queda en la fila del título y el panel dentro de la pantalla; a 1280 px sin cambios. Pruebas de ShoppingList (191) y lint en verde; build en verde.
+
+## 2026-12-14 · T29 Celular más cómodo — done (rama `mejoras-celular`, PR abierto, sin fusionar)
+- Aprobado por el usuario con el diseño del celular (modo lista y modo compra). Pidió no dañar el escritorio, llevar la misma barra al escritorio y decidir si los filtros van en ella (no van: D24).
+- Archivos: `SectionNav.tsx` (barra con ☰ y panel lateral), `BearScene.tsx` (`BearFace`), `ShoppingList.tsx`, `ItemCards.tsx`, `ItemTable.tsx`, `ItemsView.tsx`, `itemParts.tsx`, `ListFilters.tsx`, `ItemDetail.tsx`, `MenuPlanner.tsx`, `PurchaseHistory.tsx`, `useShoppingData.ts`, `categories.ts`, `storage.ts`, `seed-items.json`; se borra `MoreMenu.tsx`. Pruebas nuevas: `ShoppingList.quick.test.tsx`, `storage.seed.test.ts`; ayudante `test-utils/menu.ts`.
+- Datos: lista v5 y categorías v2 con copia antes de migrar (D4, D23); filtros de Lista en clave nueva, los de Modo compra en la de siempre (D24). Ejemplos de primera visita (D6).
+- `npx vitest run` 659 pruebas, lint y build en verde.
+

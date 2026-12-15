@@ -3,7 +3,7 @@
 Estados: `pending` · `in_progress` · `blocked` · `done` · `descartada`
 Responsable: **usuario** (requiere su cuenta o datos privados) · **agente** (vía `/hiruzen`).
 
-**Siguiente:** diseñar T29 en el canvas (celular más cómodo, prioritaria) y que el usuario elija; luego su criterio. Después T27 (configuración del hogar) y Firebase (T21 a T24).
+**Siguiente:** que el usuario revise y fusione el PR de T29 (`mejoras-celular`). Después T27 (configuración del hogar) y Firebase (T21 a T24).
 
 ## Fase 1 — MVP local (localStorage)
 
@@ -267,7 +267,8 @@ Criterio de aceptación:
 6. En el detalle del producto, el selector de Categoría muestra la lista en su orden y termina en "+ Nueva categoría", que crea una y la deja elegida. Un producto nuevo empieza en "Otros", o en la primera categoría si "Otros" no existe.
 7. Filtros, tabla, tarjetas y Modo compra muestran las categorías nuevas. Accesible y responsive, con tokens del tema.
 
-### T29 · Celular más cómodo — `pending` · PRIORITARIA (pedido del usuario, 2026-12-10)
+### T29 · Celular más cómodo — `done` (rama `mejoras-celular`, PR abierto, 2026-12-14)
+Hecho según el diseño aprobado por el usuario el 2026-12-14 (D24): barra con oso y ☰ en todas las secciones, filtros por vista, pausar rápido y en lote, botón redondo "Agregar" abajo a la derecha que se encoge al bajar, filas unificadas y categorías revisadas (D23). Lo que sigue es el plan original.
 Pedido del usuario: (1) el menú "⋯" y el encabezado se pierden en el celular; deberían ir arriba junto a los filtros. (2) Encabezado fijo en el celular. (3) "No lo compro por ahora" con un color distinto (amarillo/naranja) para que se note que pausa. (4) El botón de agregar: ¿a la izquierda?, ¿un "+" que al tocarlo agregue?
 Arreglo urgente ya hecho (2026-12-10): el "⋯" se queda en la fila del título y su menú dentro de la pantalla (ver log). Lo demás se planea **con diseño**: opciones en el canvas de diseño (celular, con letra normal y grande) para que el usuario elija antes de escribir el criterio. Visto en la prueba: con letra grande las pestañas Mercado/Menú/Historial se salen por la derecha; incluirlo en el diseño.
 Evaluación de UX (orquestador; punto de partida para el diseño):

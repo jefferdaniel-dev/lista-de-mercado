@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Item } from "@/lib/types";
+import { inShop, openAppMenu } from "@/test-utils/menu";
 import { setViewport } from "@/test-utils/viewport";
 import ShoppingList from "./ShoppingList";
 
@@ -27,7 +28,7 @@ const item = (over: Partial<Item>): Item => ({
 const papa = item({ id: "p", name: "Papa", emoji: "🥔", amount: 2, unit: "kg", price: 3000, category: "Verduras", bought: true });
 const leche = item({ id: "l", name: "Leche", price: 5000, priceMode: "total", frequency: "Quincenal" });
 
-const store = (items: Item[]) => localStorage.setItem(KEY, JSON.stringify({ version: 4, items }));
+const store = (items: Item[]) => localStorage.setItem(KEY, JSON.stringify({ version: 5, items }));
 const nbsp = (text: string | null | undefined) => text?.replace(/\s/g, " ");
 
 async function mount() {
@@ -35,14 +36,10 @@ async function mount() {
   await screen.findByRole("region", { name: "Resumen de gasto" });
 }
 
-const moreButton = () => screen.getByRole("button", { name: "Más acciones" });
+const menuButton = () => screen.getByRole("button", { name: "Abrir menú" });
+const appMenu = () => screen.queryByRole("dialog", { name: "Barriga Llena" });
 const filtersButton = () => screen.getByRole("button", { name: /^Filtros( · \d+)?$/ });
-const ACTIONS = ["Guardar compra de hoy", "Guardar copia de seguridad", "Restaurar copia", "Desmarcar todos"];
-const menuBox = () => document.getElementById(moreButton().getAttribute("aria-controls") ?? "");
-const openMenu = () => {
-  fireEvent.click(moreButton());
-  return within(menuBox()!);
-};
+const ACTIONS = ["Categorías", "Guardar copia de seguridad", "Restaurar copia"];
 const openPanel = () => {
   fireEvent.click(filtersButton());
   return within(screen.getByRole("dialog", { name: "Filtros" }));
@@ -75,146 +72,151 @@ describe("encabezado compacto", () => {
     store([]);
     await mount();
     expect(
-      screen.getByText((_, el) => el?.tagName === "P" && nbsp(el.textContent) === "$ 0 gastado · $ 0 falta · 0/0"),
+      screen.getByText((_, el) => el?.tagName === "P" && nbsp(el.textContent) === "$ 0 gastado · $ 0 por comprar · 0 de 0"),
     ).toBeInTheDocument();
   });
 
-  it("resume gastado, falta y comprados en una sola línea", async () => {
+  it("resume gastado, por comprar y comprados en una sola línea", async () => {
     await mount();
-    const line = screen.getByText((_, el) => el?.tagName === "P" && nbsp(el.textContent) === "$ 6.000 gastado · $ 5.000 falta · 1/2");
+    const line = screen.getByText((_, el) => el?.tagName === "P" && nbsp(el.textContent) === "$ 6.000 gastado · $ 5.000 por comprar · 1 de 2");
     expect(line).toBeInTheDocument();
   });
 });
 
-describe("menú ⋯", () => {
-  it("empieza cerrado y se abre con aria-expanded", async () => {
+describe("menú ☰", () => {
+  it("empieza cerrado y se abre como panel lateral con aria-expanded", async () => {
     await mount();
-    expect(moreButton()).toHaveAttribute("aria-expanded", "false");
-    expect(menuBox()).not.toBeInTheDocument();
-    fireEvent.click(moreButton());
-    expect(moreButton()).toHaveAttribute("aria-expanded", "true");
-    expect(menuBox()).toBeInTheDocument();
+    expect(menuButton()).toHaveAttribute("aria-expanded", "false");
+    expect(appMenu()).not.toBeInTheDocument();
+    fireEvent.click(menuButton());
+    expect(menuButton()).toHaveAttribute("aria-expanded", "true");
+    expect(appMenu()).toHaveAttribute("aria-modal", "true");
   });
 
-  it("aria-controls solo está mientras el menú está abierto", async () => {
+  it("trae las secciones, con Mercado como la actual", async () => {
     await mount();
-    expect(moreButton()).not.toHaveAttribute("aria-controls");
-    fireEvent.click(moreButton());
-    expect(moreButton()).toHaveAttribute("aria-controls", menuBox()!.id);
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(moreButton()).not.toHaveAttribute("aria-controls");
+    const menu = openAppMenu();
+    const nav = within(menu.getByRole("navigation", { name: "Secciones" }));
+    expect(nav.getAllByRole("link").map((l) => l.textContent)).toEqual(["🛒Mercado", "🍽️Menú", "🧾Historial"]);
+    expect(nav.getByRole("link", { name: /Mercado/ })).toHaveAttribute("aria-current", "page");
   });
 
-  it("lista las cuatro acciones como botones", async () => {
+  it("lista los ajustes como botones", async () => {
     await mount();
-    const menu = openMenu();
+    const menu = openAppMenu();
     for (const name of ACTIONS) expect(menu.getByRole("button", { name })).toBeInTheDocument();
-    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-    expect(screen.queryByRole("menuitem")).not.toBeInTheDocument();
   });
 
-  it("con 0 comprados, guardar y desmarcar están deshabilitados", async () => {
-    store([leche]);
+  it("guardar la compra y desmarcar ya no están en el menú: viven en Modo compra", async () => {
     await mount();
-    const menu = openMenu();
-    expect(menu.getByRole("button", { name: "Guardar compra de hoy" })).toBeDisabled();
-    expect(menu.getByRole("button", { name: "Desmarcar todos" })).toBeDisabled();
-    expect(menu.getByRole("button", { name: "Guardar copia de seguridad" })).toBeEnabled();
+    const menu = openAppMenu();
+    expect(menu.queryByRole("button", { name: /Guardar compra/ })).not.toBeInTheDocument();
+    expect(menu.queryByRole("button", { name: "Desmarcar todos" })).not.toBeInTheDocument();
   });
 
-  it("se cierra al salir con Tab de la última opción", async () => {
+  it("pone el foco dentro al abrir", async () => {
     await mount();
-    const menu = openMenu();
-    fireEvent.blur(menu.getByRole("button", { name: "Desmarcar todos" }), { relatedTarget: document.body });
-    expect(menuBox()).not.toBeInTheDocument();
+    const menu = openAppMenu();
+    expect(menu.getByRole("button", { name: "Cerrar menú" })).toHaveFocus();
   });
 
-  it("no se cierra si el foco pasa a otra opción ni si relatedTarget es null", async () => {
+  it("atrapa el foco: Tab desde el último control vuelve al primero", async () => {
     await mount();
-    const menu = openMenu();
-    fireEvent.blur(menu.getByRole("button", { name: "Guardar copia de seguridad" }), {
-      relatedTarget: menu.getByRole("button", { name: "Restaurar copia" }),
-    });
-    expect(menuBox()).toBeInTheDocument();
-    fireEvent.blur(menu.getByRole("button", { name: "Guardar copia de seguridad" }), { relatedTarget: null });
-    expect(menuBox()).toBeInTheDocument();
+    const menu = openAppMenu();
+    const controls = appMenu()!.querySelectorAll<HTMLElement>("a, button:not(:disabled)");
+    controls[controls.length - 1].focus();
+    fireEvent.keyDown(appMenu()!, { key: "Tab" });
+    expect(menu.getByRole("button", { name: "Cerrar menú" })).toHaveFocus();
   });
 
   it("se cierra con Escape y devuelve el foco al botón", async () => {
     await mount();
-    openMenu();
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(menuBox()).not.toBeInTheDocument();
-    expect(moreButton()).toHaveFocus();
+    openAppMenu();
+    fireEvent.keyDown(appMenu()!, { key: "Escape" });
+    expect(appMenu()).not.toBeInTheDocument();
+    expect(menuButton()).toHaveFocus();
   });
 
-  it("se cierra al tocar la capa transparente de fuera", async () => {
+  it("se cierra con ✕", async () => {
     await mount();
-    openMenu();
-    fireEvent.click(screen.getByTestId("menu-backdrop"));
-    expect(menuBox()).not.toBeInTheDocument();
+    fireEvent.click(openAppMenu().getByRole("button", { name: "Cerrar menú" }));
+    expect(appMenu()).not.toBeInTheDocument();
+    expect(menuButton()).toHaveFocus();
   });
 
-  it("la capa cubre la pantalla y tocarla no marca ni abre nada de lo que está debajo", async () => {
+  it("tocar el fondo lo cierra sin marcar nada de lo que está debajo", async () => {
     await mount();
-    openMenu();
-    const layer = screen.getByTestId("menu-backdrop");
-    expect(layer).toHaveClass("fixed", "inset-0");
-    fireEvent.click(layer);
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    openAppMenu();
+    fireEvent.click(appMenu()!.parentElement!);
+    expect(appMenu()).not.toBeInTheDocument();
     expect(JSON.parse(localStorage.getItem(KEY)!).items.map((i: Item) => i.bought)).toEqual([true, false]);
   });
 
-  it("sin el menú abierto no hay capa", async () => {
-    await mount();
-    expect(screen.queryByTestId("menu-backdrop")).not.toBeInTheDocument();
-  });
-
-  it("Desmarcar todos pide confirmación, desmarca y cierra el menú", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
-    await mount();
-    fireEvent.click(openMenu().getByRole("button", { name: "Desmarcar todos" }));
-    expect(confirm).toHaveBeenCalledWith("¿Desmarcar 1 producto comprado?");
-    expect(JSON.parse(localStorage.getItem(KEY)!).items.every((i: Item) => !i.bought)).toBe(true);
-    expect(menuBox()).not.toBeInTheDocument();
-  });
-
-  it("Guardar compra de hoy guarda la compra", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(false);
-    await mount();
-    fireEvent.click(openMenu().getByRole("button", { name: "Guardar compra de hoy" }));
-    expect(JSON.parse(localStorage.getItem(HISTORY)!).purchases).toHaveLength(1);
-    expect(menuBox()).not.toBeInTheDocument();
-  });
-
-  it("con una compra del mismo día, Cancelar devuelve el foco a Más acciones", async () => {
-    const d = new Date();
-    const pad = (n: number) => String(n).padStart(2, "0");
-    const date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-    localStorage.setItem(HISTORY, JSON.stringify({ version: 2, purchases: [{ id: "h", date, items: [], spent: 0 }] }));
-    await mount();
-    fireEvent.click(openMenu().getByRole("button", { name: "Guardar compra de hoy" }));
-    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
-    expect(moreButton()).toHaveFocus();
-  });
-
-  it("Guardar copia de seguridad genera el respaldo", async () => {
+  it("Guardar copia de seguridad genera el respaldo y cierra el menú", async () => {
     const createObjectURL = vi.fn().mockReturnValue("blob:x");
     Object.defineProperty(URL, "createObjectURL", { value: createObjectURL, configurable: true });
     Object.defineProperty(URL, "revokeObjectURL", { value: vi.fn(), configurable: true });
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     await mount();
-    fireEvent.click(openMenu().getByRole("button", { name: "Guardar copia de seguridad" }));
+    fireEvent.click(openAppMenu().getByRole("button", { name: "Guardar copia de seguridad" }));
     expect(createObjectURL).toHaveBeenCalled();
-    expect(menuBox()).not.toBeInTheDocument();
+    expect(appMenu()).not.toBeInTheDocument();
   });
 
   it("Restaurar copia abre el selector de archivos", async () => {
     await mount();
     const click = vi.spyOn(screen.getByLabelText("Archivo JSON"), "click");
-    fireEvent.click(openMenu().getByRole("button", { name: "Restaurar copia" }));
+    fireEvent.click(openAppMenu().getByRole("button", { name: "Restaurar copia" }));
     expect(click).toHaveBeenCalled();
-    expect(menuBox()).not.toBeInTheDocument();
+    expect(appMenu()).not.toBeInTheDocument();
+  });
+
+  it("Categorías abre el panel y al cerrarlo el foco vuelve al botón ☰", async () => {
+    await mount();
+    fireEvent.click(openAppMenu().getByRole("button", { name: "Categorías" }));
+    const panel = screen.getByRole("dialog", { name: "Categorías" });
+    fireEvent.keyDown(panel, { key: "Escape" });
+    expect(menuButton()).toHaveFocus();
+  });
+});
+
+describe("Modo compra", () => {
+  it("con 0 comprados, Terminar y guardar y Desmarcar todos están deshabilitados", async () => {
+    store([leche]);
+    await mount();
+    inShop();
+    expect(screen.getByRole("button", { name: "Terminar y guardar compra" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Desmarcar todos" })).toBeDisabled();
+  });
+
+  it("Desmarcar todos pide confirmación y desmarca", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    await mount();
+    inShop();
+    fireEvent.click(screen.getByRole("button", { name: "Desmarcar todos" }));
+    expect(confirm).toHaveBeenCalledWith("¿Desmarcar 1 producto comprado?");
+    expect(JSON.parse(localStorage.getItem(KEY)!).items.every((i: Item) => !i.bought)).toBe(true);
+  });
+
+  it("Terminar y guardar compra guarda la compra", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    await mount();
+    inShop();
+    fireEvent.click(screen.getByRole("button", { name: "Terminar y guardar compra" }));
+    expect(JSON.parse(localStorage.getItem(HISTORY)!).purchases).toHaveLength(1);
+  });
+
+  it("con una compra del mismo día, Cancelar devuelve el foco al botón de guardar", async () => {
+    const d = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    localStorage.setItem(HISTORY, JSON.stringify({ version: 2, purchases: [{ id: "h", date, items: [], spent: 0 }] }));
+    await mount();
+    inShop();
+    const save = screen.getByRole("button", { name: "Terminar y guardar compra" });
+    fireEvent.click(save);
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(save).toHaveFocus();
   });
 });
 
@@ -226,18 +228,27 @@ describe("botón Filtros", () => {
 
   it("con un filtro activo dice Filtros · 1", async () => {
     await mount();
-    fireEvent.click(openPanel().getByLabelText("Ocultar comprados"));
+    fireEvent.change(openPanel().getByLabelText("Categoría"), { target: { value: "Verduras" } });
     expect(filtersButton().textContent).toBe("Filtros · 1");
   });
 
-  it("cuenta categoría, cada frecuencia y Ocultar comprados", async () => {
+  it("cuenta categoría y cada frecuencia", async () => {
     await mount();
     const panel = openPanel();
     fireEvent.change(panel.getByLabelText("Categoría"), { target: { value: "Verduras" } });
     fireEvent.click(panel.getByLabelText("Cada semana"));
     fireEvent.click(panel.getByLabelText("Cada 15 días"));
-    fireEvent.click(panel.getByLabelText("Ocultar comprados"));
-    expect(filtersButton()).toHaveTextContent("Filtros · 4");
+    expect(filtersButton()).toHaveTextContent("Filtros · 3");
+  });
+
+  it("Ocultar comprados es un interruptor a la vista y no cuenta como filtro", async () => {
+    await mount();
+    const toggle = screen.getByRole("switch", { name: "Ocultar comprados" });
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-checked", "true");
+    expect(screen.queryByRole("button", { name: "Papa" })).not.toBeInTheDocument();
+    expect(filtersButton().textContent).toBe("Filtros");
   });
 
   it("cambiar la vista no cuenta", async () => {
@@ -407,17 +418,33 @@ describe("panel Filtros", () => {
 });
 
 describe("botón flotante", () => {
-  it("va centrado abajo y deja pasar los toques a los lados", async () => {
+  const fab = () => screen.getByRole("button", { name: "Agregar producto" });
+
+  it("va abajo a la derecha y deja pasar los toques a los lados", async () => {
     await mount();
-    const wrapper = screen.getByRole("button", { name: "Agregar" }).parentElement!;
-    expect(wrapper).toHaveClass("fixed", "inset-x-0", "justify-center", "pointer-events-none");
+    expect(fab().parentElement!).toHaveClass("fixed", "inset-x-0", "justify-end", "pointer-events-none");
   });
 
-  it("en Modo compra va a la izquierda, porque los precios llegan hasta el centro", async () => {
+  it("en Modo compra también va a la derecha, encima de la barra de guardar", async () => {
     localStorage.setItem("lista-mercado:view", JSON.stringify("shop"));
     await mount();
-    const wrapper = screen.getByRole("button", { name: "Agregar" }).parentElement!;
-    expect(wrapper).toHaveClass("justify-start");
+    expect(fab().parentElement!).toHaveClass("justify-end", "bottom-20");
+  });
+
+  it("muestra el texto Agregar y se encoge a solo + al bajar por la lista", async () => {
+    await mount();
+    expect(fab()).toHaveTextContent("Agregar");
+    act(() => {
+      Object.defineProperty(window, "scrollY", { value: 400, configurable: true });
+      window.dispatchEvent(new Event("scroll"));
+    });
+    expect(fab()).toHaveClass("w-14");
+    expect(fab()).not.toHaveTextContent("Agregar");
+    act(() => {
+      Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
+      window.dispatchEvent(new Event("scroll"));
+    });
+    expect(fab()).toHaveTextContent("Agregar");
   });
 
   it("la región de avisos ya está montada antes del primer aviso", async () => {
@@ -427,16 +454,16 @@ describe("botón flotante", () => {
 
   it("el aviso de éxito queda fijo arriba, visible con la lista desplazada", async () => {
     await mount();
-    fireEvent.click(screen.getByRole("button", { name: "Agregar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Agregar producto" }));
     const form = within(screen.getByRole("dialog"));
     fireEvent.change(form.getByLabelText("Nombre"), { target: { value: "Arepas" } });
     fireEvent.click(form.getByRole("button", { name: "Guardar" }));
-    expect(screen.getByText("Arepas agregado")).toHaveClass("max-sm:fixed", "max-sm:top-4");
+    expect(screen.getByText("Arepas agregado")).toHaveClass("max-sm:fixed", "max-sm:top-[4.5rem]");
   });
 
   it("al guardar, el foco vuelve al botón aunque el navegador no lo enfoque al tocarlo", async () => {
     await mount();
-    const add = screen.getByRole("button", { name: "Agregar" });
+    const add = screen.getByRole("button", { name: "Agregar producto" });
     fireEvent.click(add);
     const form = within(screen.getByRole("dialog"));
     fireEvent.change(form.getByLabelText("Nombre"), { target: { value: "Arepas" } });
@@ -446,20 +473,19 @@ describe("botón flotante", () => {
 
   it("solo el botón recibe toques", async () => {
     await mount();
-    expect(screen.getByRole("button", { name: "Agregar" })).toHaveClass("pointer-events-auto");
+    expect(screen.getByRole("button", { name: "Agregar producto" })).toHaveClass("pointer-events-auto");
   });
 
   it("sin aviso de Deshacer queda abajo", async () => {
     await mount();
-    expect(screen.getByRole("button", { name: "Agregar" }).parentElement).toHaveClass("bottom-4");
+    expect(screen.getByRole("button", { name: "Agregar producto" }).parentElement).toHaveClass("bottom-4");
   });
 
   it("con el aviso de Deshacer sube para no taparlo", async () => {
     await mount();
-    fireEvent.click(openPanel().getByLabelText("Ocultar comprados"));
-    fireEvent.click(screen.getByRole("button", { name: "Listo" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Ocultar comprados" }));
     fireEvent.click(screen.getByRole("button", { name: "Comprado: Leche" }));
-    expect(screen.getByRole("button", { name: "Agregar" }).parentElement).toHaveClass("bottom-24");
+    expect(screen.getByRole("button", { name: "Agregar producto" }).parentElement).toHaveClass("bottom-24");
   });
 
   it("la página deja espacio al final para que no tape el último producto", async () => {
@@ -469,7 +495,7 @@ describe("botón flotante", () => {
 
   it("abre el alta de un producto", async () => {
     await mount();
-    fireEvent.click(screen.getByRole("button", { name: "Agregar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Agregar producto" }));
     expect(screen.getByRole("dialog", { name: "Agregar producto" })).toBeInTheDocument();
   });
 });

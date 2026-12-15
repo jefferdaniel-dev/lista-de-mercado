@@ -1,21 +1,22 @@
 import type { Item } from "@/lib/types";
-import { Price, Tag, quantityLabel, unitPriceLabel } from "./itemParts";
+import { PauseButton, Price, Tag, quantityLabel, unitPriceLabel } from "./itemParts";
 
 type Props = {
   items: Item[];
   onToggle: (id: string) => void;
   onOpen: (id: string) => void;
   onDelete: (id: string) => void;
+  onPause: (id: string) => void;
   paused?: boolean;
 };
 
 const CELL = "border-b border-bg-highlight px-4 py-2.5";
 const HEAD = "border-b border-bg-highlight px-4 py-3 font-semibold";
 
-export default function ItemTable({ items, onToggle, onOpen, onDelete, paused = false }: Props) {
+export default function ItemTable({ items, onToggle, onOpen, onDelete, onPause, paused = false }: Props) {
   return (
     <div className="relative overflow-x-auto rounded-xl border border-bg-highlight bg-bg-dark">
-      <table className="w-full min-w-[58rem] table-fixed border-collapse text-sm">
+      <table className="w-full min-w-[60rem] table-fixed border-collapse text-sm">
         {/* Anchos fijos: la tabla de Pausados es otra tabla y debe alinear sus columnas con la principal. */}
         <colgroup>
           <col />
@@ -24,7 +25,7 @@ export default function ItemTable({ items, onToggle, onOpen, onDelete, paused = 
           <col className="w-36" />
           <col className="w-[7.5rem]" />
           <col className="w-32" />
-          <col className="w-28" />
+          <col className="w-40" />
         </colgroup>
         <thead>
           <tr className="text-left text-xs uppercase tracking-wide text-fg-dark">
@@ -63,7 +64,7 @@ export default function ItemTable({ items, onToggle, onOpen, onDelete, paused = 
               </td>
               <td className={CELL}>
                 {paused ? (
-                  <span className="text-fg-dark">Pausado</span>
+                  <span className="text-yellow">Pausado</span>
                 ) : (
                   <label className="flex size-10 cursor-pointer items-center justify-center">
                     <input
@@ -106,6 +107,7 @@ export default function ItemTable({ items, onToggle, onOpen, onDelete, paused = 
                     <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
                   </svg>
                 </button>
+                <PauseButton item={item} onPause={onPause} />
                 <button
                   type="button"
                   aria-label={`Eliminar ${item.name}`}

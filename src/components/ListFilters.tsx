@@ -15,15 +15,11 @@ function FilterControls({
   filters,
   categories,
   onFilters,
-  onUncheck,
-  boughtCount,
   titled = false,
 }: {
   filters: Filters;
   categories: string[];
   onFilters: (next: Filters) => void;
-  onUncheck?: () => void;
-  boughtCount: number;
   // En el panel móvil los títulos se ven; en escritorio solo Categoría y Frecuencia.
   titled?: boolean;
 }) {
@@ -74,33 +70,38 @@ function FilterControls({
           </label>
         ))}
       </fieldset>
-      <label className="flex h-10 min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-fg-dark/60 px-2 text-sm sm:px-3">
-        <input
-          type="checkbox"
-          checked={filters.hideBought}
-          onChange={(e) => onFilters({ ...filters, hideBought: e.target.checked })}
-          className="size-4.5 accent-blue"
-        />
-        Ocultar comprados
-      </label>
-      {onUncheck && (
-        <button
-          type="button"
-          disabled={boughtCount === 0}
-          onClick={onUncheck}
-          className="h-10 min-w-0 rounded-lg border border-red px-2 text-sm text-red hover:bg-red/10 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent sm:px-3.5"
-        >
-          Desmarcar todos
-        </button>
-      )}
     </>
+  );
+}
+
+// Se usa a cada rato: va a la vista, no escondido en Filtros.
+function HideBoughtSwitch({ filters, onFilters }: { filters: Filters; onFilters: (next: Filters) => void }) {
+  const on = filters.hideBought;
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={() => onFilters({ ...filters, hideBought: !on })}
+      className="flex h-11 w-full items-center gap-3 rounded-lg text-left text-sm text-fg sm:h-10 sm:w-auto sm:px-1"
+    >
+      <span
+        aria-hidden="true"
+        className={`relative h-6 w-10 flex-none rounded-full transition-colors ${on ? "bg-blue" : "bg-bg-highlight"}`}
+      >
+        <span
+          className={`absolute top-1 size-4 rounded-full bg-fg transition-[left] ${on ? "left-5" : "left-1"}`}
+        />
+      </span>
+      Ocultar comprados
+    </button>
   );
 }
 
 function ViewToggle({ view, onView }: { view: View; onView: (next: View) => void }) {
   const viewId = useId();
   return (
-    <div className="flex w-full flex-col gap-1.5 sm:ml-auto sm:w-auto">
+    <div className="order-first flex w-full flex-col gap-1.5 sm:order-none sm:ml-auto sm:w-auto">
       <span id={viewId} className="sr-only">
         Vista
       </span>
@@ -180,16 +181,12 @@ export default function ListFilters({
   view,
   onFilters,
   onView,
-  onUncheck,
-  boughtCount,
 }: {
   filters: Filters;
   categories: string[];
   view: View;
   onFilters: (next: Filters) => void;
   onView: (next: View) => void;
-  onUncheck: () => void;
-  boughtCount: number;
 }) {
   const [panelOpen, setPanelOpen] = useState(false);
   const filtersButton = useRef<HTMLButtonElement>(null);
@@ -211,7 +208,7 @@ export default function ListFilters({
     filtersButton.current?.focus();
   }
 
-  const activeFilters = (filters.category ? 1 : 0) + filters.frequency.length + (filters.hideBought ? 1 : 0);
+  const activeFilters = (filters.category ? 1 : 0) + filters.frequency.length;
 
   return (
     <>
@@ -240,26 +237,15 @@ export default function ListFilters({
           {activeFilters === 0 ? "Filtros" : `Filtros · ${activeFilters}`}
         </button>
         <div className="hidden sm:contents">
-          <FilterControls
-            filters={filters}
-            categories={categories}
-            onFilters={onFilters}
-            onUncheck={onUncheck}
-            boughtCount={boughtCount}
-          />
+          <FilterControls filters={filters} categories={categories} onFilters={onFilters} />
         </div>
         <ViewToggle view={view} onView={onView} />
+        <HideBoughtSwitch filters={filters} onFilters={onFilters} />
       </section>
 
       {panelOpen && (
         <FilterPanel onClose={closePanel}>
-          <FilterControls
-            filters={filters}
-            categories={categories}
-            onFilters={onFilters}
-            boughtCount={boughtCount}
-            titled
-          />
+          <FilterControls filters={filters} categories={categories} onFilters={onFilters} titled />
         </FilterPanel>
       )}
     </>

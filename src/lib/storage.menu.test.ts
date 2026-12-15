@@ -142,10 +142,10 @@ describe("exportJson", () => {
   it("includes the items and the saved menu", () => {
     saveMenu(planned);
     expect(JSON.parse(exportJson([]))).toEqual({
-      version: 4,
+      version: 5,
       items: [],
       menu: { version: 1, weeks: planned },
-      categories: { version: 1, categories: DEFAULT_CATEGORIES },
+      categories: { version: 2, categories: DEFAULT_CATEGORIES },
     });
   });
 });

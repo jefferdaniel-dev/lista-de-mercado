@@ -22,8 +22,10 @@ export function useShoppingData() {
   const [categories, setCategories] = useState<string[]>([]);
   const [canSave, setCanSave] = useState(true);
   const [saveFailed, setSaveFailed] = useState(false);
-  const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
+  // Cada vista tiene sus filtros: lo que se filtra en Modo compra no aparece en la Lista.
+  const [filtersByView, setFiltersByView] = useState<Record<View, Filters>>({ list: DEFAULT_FILTERS, shop: DEFAULT_FILTERS });
   const [view, setView] = useState<View>("list");
+  const filters = filtersByView[view];
 
   // localStorage solo existe en el navegador: se lee tras montar para no romper la hidratación,
   // y nada se escribe antes de esta lectura.
@@ -36,7 +38,10 @@ export function useShoppingData() {
       setCanSave(stored.canSave);
       return stored.items;
     };
-    const readFilters = (items: Item[]) => setFilters(loadFilters(loadCategories(items)));
+    const readFilters = (items: Item[]) => {
+      const categories = loadCategories(items);
+      setFiltersByView({ list: loadFilters(categories, "list"), shop: loadFilters(categories, "shop") });
+    };
     const readAll = () => {
       readFilters(readItems());
       setView(loadView());
@@ -50,7 +55,7 @@ export function useShoppingData() {
     // Otra pestaña guardó: se relee para no pisar su cambio con el siguiente guardado de esta.
     const onStorage = (e: StorageEvent) => {
       if (e.key === KEYS.items || e.key === KEYS.categories) readFilters(readItems());
-      else if (e.key === KEYS.filters) readFilters(loadItems().items);
+      else if (e.key === KEYS.filters || e.key === KEYS.listFilters) readFilters(loadItems().items);
       else if (e.key === KEYS.view) setView(loadView());
     };
     // Al volver con Atrás/Adelante el navegador puede restaurar la página de su caché con datos viejos.
@@ -80,8 +85,19 @@ export function useShoppingData() {
   }
 
   function updateFilters(next: Filters) {
-    setFilters(next);
-    saveFilters(next);
+    setFiltersByView((current) => ({ ...current, [view]: next }));
+    saveFilters(next, view);
+  }
+
+  // Renombrar o eliminar una categoría cambia el filtro de las dos vistas.
+  function updateCategoryFilter(from: string, to: string) {
+    for (const v of ["list", "shop"] as const) {
+      const current = filtersByView[v];
+      if (current.category !== from) continue;
+      const next = { ...current, category: to };
+      setFiltersByView((all) => ({ ...all, [v]: next }));
+      saveFilters(next, v);
+    }
   }
 
   function changeView(next: View) {
@@ -89,5 +105,18 @@ export function useShoppingData() {
     saveView(next);
   }
 
-  return { loaded, items, categories, canSave, saveFailed, filters, view, commit, markSaveFailed, updateFilters, changeView };
+  return {
+    loaded,
+    items,
+    categories,
+    canSave,
+    saveFailed,
+    filters,
+    view,
+    commit,
+    markSaveFailed,
+    updateFilters,
+    updateCategoryFilter,
+    changeView,
+  };
 }

@@ -26,17 +26,23 @@ const renderCards = () => {
 };
 
 describe("tarjetas", () => {
-  it("el borde contrasta al menos 3:1 con el fondo de la página", () => {
-    const card = renderCards();
-    const page = token("bg");
-    const fill = classColor(card, "bg", page);
-    expect(contrast(classColor(card, "border", fill), page)).toBeGreaterThanOrEqual(3);
+  // El círculo del emoji es el botón de comprado: su borde tiene que verse (WCAG 1.4.11).
+  const toggle = () => {
+    renderCards();
+    return screen.getByRole("button", { name: "Comprado: Papa" });
+  };
+
+  it("el borde del botón de comprado contrasta al menos 3:1 con el fondo de la fila", () => {
+    const button = toggle();
+    const row = classColor(button.closest("li")!, "bg", token("bg"));
+    expect(contrast(classColor(button, "border", row), row)).toBeGreaterThanOrEqual(3);
   });
 
-  it("el borde contrasta al menos 3:1 con el relleno de la tarjeta", () => {
-    const card = renderCards();
-    const fill = classColor(card, "bg", token("bg"));
-    expect(contrast(classColor(card, "border", fill), fill)).toBeGreaterThanOrEqual(3);
+  it("el borde del botón de comprado contrasta al menos 3:1 con su propio relleno", () => {
+    const button = toggle();
+    const row = classColor(button.closest("li")!, "bg", token("bg"));
+    const fill = classColor(button, "bg", row);
+    expect(contrast(classColor(button, "border", row), fill)).toBeGreaterThanOrEqual(3);
   });
 
   it("van en una columna: la variante solo se muestra por debajo de 640 px", () => {

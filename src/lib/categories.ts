@@ -7,10 +7,9 @@ export const DEFAULT_CATEGORIES = [
   "Panadería",
   "Despensa",
   "Bebidas",
-  "Congelados",
   "Aseo del hogar",
   "Cuidado personal",
-  "Bebé",
+  "Cuidado del bebé",
   "Mascotas",
   "Otros",
 ];
@@ -20,7 +19,7 @@ export const MAX_CATEGORIES = 50;
 // Tope de lo guardado: las de la interfaz más una por producto, para que quepan todas las que están en uso.
 export const MAX_STORED_CATEGORIES = MAX_CATEGORIES + MAX_ITEMS;
 
-// Nombres de fábrica anteriores a la versión 4 de la lista. "Nevera" no está: se conserva tal cual.
+// Nombres de fábrica anteriores a la versión 4 de la lista.
 const LEGACY: Record<string, string> = {
   Frutas: "Frutas y verduras",
   Verduras: "Frutas y verduras",
@@ -29,7 +28,56 @@ const LEGACY: Record<string, string> = {
   Limpieza: "Aseo del hogar",
 };
 
-export const migrateCategory = (name: string): string => LEGACY[name] ?? name;
+// Cambios de la versión 5: "Bebé" se renombra; "Nevera" y "Congelados" dicen dónde se guarda algo, no qué
+// es, así que sus productos pasan a la categoría que indique el nombre.
+const RENAMED_V5: Record<string, string> = { Bebé: "Cuidado del bebé" };
+export const RETIRED_V5 = ["Nevera", "Congelados"];
+
+export const migrateCategory = (name: string): string => LEGACY[name] ?? RENAMED_V5[name] ?? name;
+
+// Raíces de palabra: "huevo" cubre "huevos"; se comparan sin tildes ni mayúsculas.
+const GUESSES: [string, string[]][] = [
+  ["Lácteos y huevos", ["leche", "queso", "yogur", "kumis", "mantequilla", "huevo", "crema", "arequipe", "suero", "cuajada", "kefir"]],
+  [
+    "Carnes y pescado",
+    ["carne", "pollo", "pechuga", "muslo", "cerdo", "res", "pescado", "atun", "salchicha", "jamon", "chorizo",
+      "camaron", "tilapia", "salmon", "mortadela", "tocino", "molida", "lomo", "costilla", "hamburguesa", "nugget"],
+  ],
+  [
+    "Frutas y verduras",
+    ["fruta", "verdura", "fresa", "mora", "mango", "pina", "banano", "platano", "tomate", "cebolla", "lechuga",
+      "zanahoria", "papa", "limon", "aguacate", "maracuya", "lulo", "espinaca", "brocoli", "pulpa", "manzana",
+      "pera", "uva", "guayaba", "naranja", "mandarina", "pepino", "cilantro", "arveja", "maiz", "mazorca"],
+  ],
+  ["Bebidas", ["jugo", "gaseosa", "cerveza", "agua", "refresco", "bebida", "kombucha"]],
+];
+
+const words = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .filter(Boolean);
+
+// Manda la primera palabra reconocida: "Jugo de naranja" es bebida, no fruta.
+export function guessCategory(productName: string): string {
+  for (const word of words(productName)) {
+    const match = GUESSES.find(([, roots]) => roots.some((r) => word.startsWith(r)));
+    if (match) return match[0];
+  }
+  return "Otros";
+}
+
+// Categoría de un producto guardado antes de la versión 5.
+export const migrateItemCategoryV5 = (category: string, productName: string): string =>
+  RETIRED_V5.includes(category) ? guessCategory(productName) : (RENAMED_V5[category] ?? category);
+
+// Lista de categorías guardada antes de la versión 5: sin las retiradas, con los nombres nuevos y sin repetidos.
+export function migrateCategoryListV5(categories: string[]): string[] {
+  const next = categories.filter((c) => !RETIRED_V5.includes(c)).map((c) => RENAMED_V5[c] ?? c);
+  return [...new Set(next)];
+}
 
 export const isCategoryName = (value: unknown): value is string =>
   typeof value === "string" && value.trim() !== "" && value.length <= MAX_CATEGORY_NAME;

@@ -155,53 +155,55 @@ export default function PurchaseHistory() {
   const sorted = [...purchases].reverse().sort((a, b) => b.date.localeCompare(a.date));
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-6 sm:px-6 sm:py-8">
+    <>
       <SectionNav current="historial" />
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <h1 ref={heading} tabIndex={-1} className="text-2xl font-bold sm:text-3xl">
-          Historial de compras
-        </h1>
-        {purchases.length > 0 && (
-          <button type="button" onClick={download} className={BUTTON}>
-            Descargar historial
-          </button>
-        )}
-      </header>
+      <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-6 sm:px-6 sm:py-8">
+        <header className="flex flex-wrap items-center justify-between gap-4">
+          <h1 ref={heading} tabIndex={-1} className="text-2xl font-bold sm:text-3xl">
+            Historial de compras
+          </h1>
+          {purchases.length > 0 && (
+            <button type="button" onClick={download} className={BUTTON}>
+              Descargar historial
+            </button>
+          )}
+        </header>
 
-      {!canSave && (
-        <p role="alert" className="rounded-xl border border-yellow/40 bg-yellow/10 px-4 py-3 text-sm text-yellow">
-          No se pudo respaldar el historial guardado, así que no se puede borrar nada en este navegador.
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="rounded-xl border border-red/40 bg-red/10 px-4 py-3 text-sm text-red">
-          {error}
-        </p>
-      )}
-
-      {status && (
-        <p role="status" className="rounded-xl border border-green/40 bg-green/10 px-4 py-3 text-sm text-green">
-          {status}
-        </p>
-      )}
-
-      {!loaded ? (
-        <p className="text-fg-dark">Cargando…</p>
-      ) : purchases.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-fg-dark/60 px-4 py-10 text-center">
-          <p className="text-lg font-semibold">Aún no hay compras guardadas.</p>
-          <p className="text-sm text-fg-dark">
-            En Mercado, marca lo que compraste y toca «Guardar compra de hoy». Aquí verás cada compra
-            con sus precios.
+        {!canSave && (
+          <p role="alert" className="rounded-xl border border-yellow/40 bg-yellow/10 px-4 py-3 text-sm text-yellow">
+            No se pudo respaldar el historial guardado, así que no se puede borrar nada en este navegador.
           </p>
-        </div>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {sorted.map((p) => (
-            <PurchaseRow key={p.id} purchase={p} canDelete={canSave} onDelete={() => remove(p)} />
-          ))}
-        </ul>
-      )}
-    </main>
+        )}
+        {error && (
+          <p role="alert" className="rounded-xl border border-red/40 bg-red/10 px-4 py-3 text-sm text-red">
+            {error}
+          </p>
+        )}
+
+        {status && (
+          <p role="status" className="rounded-xl border border-green/40 bg-green/10 px-4 py-3 text-sm text-green">
+            {status}
+          </p>
+        )}
+
+        {!loaded ? (
+          <p className="text-fg-dark">Cargando…</p>
+        ) : purchases.length === 0 ? (
+          <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-fg-dark/60 px-4 py-10 text-center">
+            <p className="text-lg font-semibold">Aún no hay compras guardadas.</p>
+            <p className="text-sm text-fg-dark">
+              En Mercado, abre Modo compra, marca lo que compraste y toca «Terminar y guardar compra». Aquí verás cada compra
+              con sus precios.
+            </p>
+          </div>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {sorted.map((p) => (
+              <PurchaseRow key={p.id} purchase={p} canDelete={canSave} onDelete={() => remove(p)} />
+            ))}
+          </ul>
+        )}
+      </main>
+    </>
   );
 }
