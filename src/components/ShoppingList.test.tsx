@@ -53,9 +53,13 @@ async function mount() {
   await screen.findByRole("region", { name: "Resumen de gasto" });
 }
 
-const showCards = () => setViewport("narrow");
+// Las tarjetas de Organizar: pantalla angosta y esa vista elegida.
+const showCards = () => {
+  setViewport("narrow");
+  setView("Organizar");
+};
 
-function setView(name: "Lista" | "Modo compra") {
+function setView(name: "Organizar" | "Modo compra") {
   fireEvent.click(screen.getByRole("button", { name }));
 }
 
@@ -132,21 +136,21 @@ describe("tabla", () => {
   it("muestra la cantidad con unidad y nota", async () => {
     store([pechuga]);
     await mount();
-    setView("Lista");
+    setView("Organizar");
     expect(within(screen.getByRole("table")).getByText("3,5 kg · 3 pechugas")).toBeInTheDocument();
   });
 
   it("muestra el precio unitario con el descuento", async () => {
     store([pechuga]);
     await mount();
-    setView("Lista");
+    setView("Organizar");
     expect(nbsp(screen.getByText(/16\.000 \/ kg/).textContent)).toBe("$ 16.000 / kg · −10 %");
   });
 
   it("muestra el total del producto", async () => {
     store([pechuga]);
     await mount();
-    setView("Lista");
+    setView("Organizar");
     const row = screen.getByRole("button", { name: "Pechuga" }).closest("tr")!;
     expect(within(row).getByText(/50\.400/)).toBeInTheDocument();
   });
@@ -154,7 +158,7 @@ describe("tabla", () => {
   it("el nombre de un producto comprado se ve tachado", async () => {
     store([{ ...papa, bought: true }]);
     await mount();
-    setView("Lista");
+    setView("Organizar");
     expect(screen.getByRole("button", { name: "Papa" })).toHaveClass("line-through");
   });
 });
@@ -163,7 +167,7 @@ describe("comprado y filtros", () => {
   it("con Ocultar comprados, marcar un producto lo quita de la vista", async () => {
     store([papa, leche]);
     await mount();
-    setView("Lista");
+    setView("Organizar");
     fireEvent.click(screen.getByLabelText("Ocultar comprados"));
     fireEvent.click(screen.getByRole("checkbox", { name: "Comprado: Papa" }));
     expect(screen.queryByRole("button", { name: "Papa" })).not.toBeInTheDocument();
@@ -172,7 +176,7 @@ describe("comprado y filtros", () => {
   it("marcar comprado persiste", async () => {
     store([papa, leche]);
     await mount();
-    setView("Lista");
+    setView("Organizar");
     fireEvent.click(screen.getByRole("checkbox", { name: "Comprado: Papa" }));
     expect(saved().find((i) => i.id === "p")?.bought).toBe(true);
   });
@@ -217,37 +221,38 @@ describe("comprado y filtros", () => {
 });
 
 describe("vistas", () => {
-  it("el selector ofrece solo Lista y Modo compra", async () => {
+  it("el selector ofrece solo Modo compra y Organizar", async () => {
     store([papa]);
     await mount();
     const names = within(screen.getByRole("group", { name: "Vista" }))
       .getAllByRole("button")
       .map((b) => b.textContent);
-    expect(names).toEqual(["Lista", "Modo compra"]);
+    expect(names).toEqual(["Modo compra", "Organizar"]);
   });
 
-  it("Lista es la vista por defecto", async () => {
+  it("Modo compra es la vista por defecto", async () => {
     store([papa]);
     await mount();
-    expect(screen.getByRole("button", { name: "Lista" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Modo compra" })).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("un valor guardado antiguo (cards) abre en Lista", async () => {
+  it("un valor guardado antiguo (cards) abre en Modo compra", async () => {
     store([papa]);
     localStorage.setItem("lista-mercado:view", JSON.stringify("cards"));
     await mount();
-    expect(screen.getByRole("button", { name: "Lista" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Modo compra" })).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("en Lista, la tabla va en un contenedor max-sm:hidden", async () => {
+  it("en Organizar, la tabla va en un contenedor max-sm:hidden", async () => {
     store([papa]);
     await mount();
+    setView("Organizar");
     const wrapper = screen.getByRole("table").closest("div[class~='max-sm:hidden']");
     expect(wrapper).not.toBeNull();
     expect(wrapper).not.toHaveClass("sm:hidden");
   });
 
-  it("en Lista a 375 px, las tarjetas están en un contenedor sm:hidden y la tabla no se muestra", async () => {
+  it("en Organizar a 375 px, las tarjetas están en un contenedor sm:hidden y la tabla no se muestra", async () => {
     store([papa]);
     await mount();
     showCards();
@@ -256,9 +261,10 @@ describe("vistas", () => {
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
-  it("Lista monta una tabla y una lista de tarjetas a la vez", async () => {
+  it("Organizar monta una tabla y una lista de tarjetas a la vez", async () => {
     store([papa]);
     await mount();
+    setView("Organizar");
     expect(screen.getByRole("table")).toBeInTheDocument();
     expect(document.querySelectorAll("div[class~='sm:hidden'] > ul")).toHaveLength(1);
   });
@@ -528,7 +534,7 @@ describe("detalle", () => {
   it("con Escape, el foco vuelve al producto en la tabla aunque el clic no lo enfocara", async () => {
     store([papa]);
     await mount();
-    setView("Lista");
+    setView("Organizar");
     const opener = screen.getByRole("button", { name: "Editar Papa" });
     fireEvent.click(opener);
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
@@ -539,7 +545,7 @@ describe("detalle", () => {
     store([papa, leche]);
     await mount();
     vi.spyOn(window, "confirm").mockReturnValue(true);
-    setView("Lista");
+    setView("Organizar");
     const opener = screen.getByRole("button", { name: "Papa" });
     opener.focus();
     fireEvent.click(opener);
@@ -558,7 +564,7 @@ describe("deshacer al marcar", () => {
     store([papa, leche]);
     await mount();
     if (fakeTimers) vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    setView("Lista");
+    setView("Organizar");
     fireEvent.click(screen.getByLabelText("Ocultar comprados"));
     fireEvent.click(screen.getByRole("checkbox", { name: "Comprado: Papa" }));
   }
@@ -582,7 +588,7 @@ describe("deshacer al marcar", () => {
   it("sin el filtro no hay aviso", async () => {
     store([papa, leche]);
     await mount();
-    setView("Lista");
+    setView("Organizar");
     fireEvent.click(screen.getByRole("checkbox", { name: "Comprado: Papa" }));
     expect(undoToast()).toBeEmptyDOMElement();
   });
@@ -613,7 +619,7 @@ describe("deshacer al marcar", () => {
     store([papa, papa2]);
     await mount();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    setView("Lista");
+    setView("Organizar");
     fireEvent.click(screen.getByLabelText("Ocultar comprados"));
     fireEvent.click(screen.getAllByRole("checkbox", { name: "Comprado: Papa" })[0]);
     act(() => {
@@ -710,7 +716,7 @@ describe("eliminar desde la tabla", () => {
   it("cancelar la confirmación conserva el producto", async () => {
     store([papa, leche]);
     await mount();
-    setView("Lista");
+    setView("Organizar");
     vi.spyOn(window, "confirm").mockReturnValue(false);
     fireEvent.click(screen.getByRole("button", { name: "Eliminar Papa" }));
     expect(screen.getByRole("button", { name: "Papa" })).toBeInTheDocument();
@@ -719,7 +725,7 @@ describe("eliminar desde la tabla", () => {
   it("confirmar elimina el producto y persiste", async () => {
     store([papa, leche]);
     await mount();
-    setView("Lista");
+    setView("Organizar");
     vi.spyOn(window, "confirm").mockReturnValue(true);
     fireEvent.click(screen.getByRole("button", { name: "Eliminar Papa" }));
     expect(screen.queryByRole("button", { name: "Papa" })).not.toBeInTheDocument();
@@ -729,7 +735,7 @@ describe("eliminar desde la tabla", () => {
   it("tras eliminar, el foco vuelve al encabezado", async () => {
     store([papa, leche]);
     await mount();
-    setView("Lista");
+    setView("Organizar");
     vi.spyOn(window, "confirm").mockReturnValue(true);
     const button = screen.getByRole("button", { name: "Eliminar Papa" });
     button.focus();
@@ -832,6 +838,7 @@ describe("guardar copia de seguridad", () => {
   it("el archivo trae la lista actual en formato v4, con las categorías", async () => {
     store([papa]);
     await mount();
+    setView("Organizar");
     fireEvent.click(screen.getByRole("checkbox", { name: "Comprado: Papa" }));
     const result = setupDownload();
     fireEvent.click(screen.getByRole("button", { name: "Guardar copia de seguridad" }));
@@ -1052,6 +1059,7 @@ describe("guardado no disponible", () => {
   it("si canSave es false no escribe la lista", async () => {
     const { raw, setItem } = mountWithoutBackup();
     await mount();
+    setView("Organizar");
     setItem.mockClear();
     fireEvent.click(screen.getByRole("checkbox", { name: "Comprado: Arroz" }));
     expect(setItem.mock.calls.some(([k]) => k === KEY)).toBe(false);
@@ -1064,7 +1072,7 @@ describe("guardado no disponible", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("quota");
     });
-    setView("Lista");
+    setView("Organizar");
     fireEvent.click(screen.getByRole("checkbox", { name: "Comprado: Papa" }));
     expect(screen.getByRole("alert")).toHaveTextContent(/Guarda una copia de seguridad/);
   });
@@ -1368,6 +1376,7 @@ describe("cambios desde otra pestaña", () => {
   it("marcar tras un cambio externo conserva ambos cambios", async () => {
     store([papa, leche]);
     await mount();
+    setView("Organizar");
     store([papa, { ...leche, bought: true }]);
     storageEvent(KEY, raw(KEY));
     fireEvent.click(screen.getByRole("checkbox", { name: "Comprado: Papa" }));
@@ -1486,6 +1495,7 @@ describe("avisos de estado", () => {
   it("la siguiente acción quita el aviso de éxito", async () => {
     store([papa]);
     await mount();
+    setView("Organizar");
     await addProduct("Arroz");
     fireEvent.click(screen.getByRole("checkbox", { name: "Comprado: Papa" }));
     expect(screen.queryByText("Arroz agregado")).not.toBeInTheDocument();
@@ -1508,6 +1518,7 @@ describe("avisos de estado", () => {
   it("un error se quita con la siguiente acción", async () => {
     store([papa]);
     await mount();
+    setView("Organizar");
     await loadFile("{no es json");
     fireEvent.click(screen.getByRole("checkbox", { name: "Comprado: Papa" }));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();

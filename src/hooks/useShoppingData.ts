@@ -23,7 +23,7 @@ export function useShoppingData() {
   const [canSave, setCanSave] = useState(true);
   const [saveFailed, setSaveFailed] = useState(false);
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
-  const [view, setView] = useState<View>("list");
+  const [view, setView] = useState<View>("shop");
 
   // localStorage solo existe en el navegador: se lee tras montar para no romper la hidratación,
   // y nada se escribe antes de esta lectura.

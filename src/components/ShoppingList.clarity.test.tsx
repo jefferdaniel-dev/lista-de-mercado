@@ -67,8 +67,9 @@ describe("producto nuevo", () => {
 describe("selector de vista en el celular", () => {
   it("está fuera del panel de Filtros y el panel ya no lo trae", async () => {
     await mount();
+    fireEvent.click(screen.getByRole("button", { name: "Organizar" }));
     const views = screen.getByRole("group", { name: "Vista" });
-    expect(within(views).getByRole("button", { name: "Lista" })).toBeInTheDocument();
+    expect(within(views).getByRole("button", { name: "Organizar" })).toBeInTheDocument();
     expect(within(views).getByRole("button", { name: "Modo compra" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^Filtros/ }));
     const panel = within(screen.getByRole("dialog", { name: "Filtros" }));
@@ -89,6 +90,7 @@ describe("Terminar y guardar compra", () => {
 
   it("solo aparece en Modo compra", async () => {
     await mount();
+    fireEvent.click(screen.getByRole("button", { name: "Organizar" }));
     expect(finish()).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Modo compra" }));
     expect(finish()).toBeInTheDocument();
@@ -241,6 +243,7 @@ describe("etiquetas", () => {
   it("una categoría llamada como una frecuencia no se traduce", async () => {
     store([item({ id: "s", name: "Sal", category: "Semanal", frequency: "Quincenal" })]);
     await mount();
+    fireEvent.click(screen.getByRole("button", { name: "Organizar" }));
     const card = within(screen.getByRole("listitem"));
     expect(card.getByText("Semanal")).toBeInTheDocument();
     expect(card.getByText("Cada 15 días")).toBeInTheDocument();

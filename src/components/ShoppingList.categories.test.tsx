@@ -75,6 +75,7 @@ describe("categorías en la lista", () => {
     });
     localStorage.setItem(ITEMS, raw);
     await mount();
+    fireEvent.click(screen.getByRole("button", { name: "Organizar" }));
     const table = within(screen.getByRole("table"));
     expect(table.getByText("Despensa")).toBeInTheDocument();
     expect(table.getByText("Frutas y verduras")).toBeInTheDocument();
@@ -87,6 +88,7 @@ describe("categorías en la lista", () => {
   it("muestra las categorías nuevas en las tarjetas y en Modo compra", async () => {
     setViewport("narrow");
     await mount();
+    fireEvent.click(screen.getByRole("button", { name: "Organizar" }));
     expect(screen.getAllByText("Panadería").length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: "Modo compra" }));
     expect(screen.getAllByText("Panadería").length).toBeGreaterThan(0);
@@ -156,6 +158,7 @@ describe("panel Categorías", () => {
 
   it("eliminar la categoría del filtro activo lo deja en todas", async () => {
     await mount();
+    fireEvent.click(screen.getByRole("button", { name: "Organizar" }));
     fireEvent.change(screen.getByLabelText("Categoría"), { target: { value: "Panadería" } });
     const panel = openPanel();
     fireEvent.click(panel.getByRole("button", { name: "Eliminar Panadería" }));
@@ -261,6 +264,7 @@ describe("respaldo JSON con categorías", () => {
     await mount();
     await loadFile(JSON.stringify({ version: 3, items: [item({ id: "a", name: "Arroz", category: "Abarrotes" })] }));
     expect(savedItems()[0].category).toBe("Despensa");
+    fireEvent.click(screen.getByRole("button", { name: "Organizar" }));
     expect(screen.getByRole("table")).toHaveTextContent("Despensa");
   });
 

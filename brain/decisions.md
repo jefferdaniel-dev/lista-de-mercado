@@ -46,3 +46,6 @@ Ajusta D21. Lo primero que se abre es el login: Google o correo y contraseña (F
 
 ## D23 · Categorías nuevas y editables (pedido del usuario, 2026-12-10)
 Doce categorías de fábrica, basadas en el menú de Jumbo Colombia y la CCIF 2018 del DANE; "Nevera" se descarta porque dice dónde se guarda algo, no qué es. La categoría deja de ser una lista fija del código: el usuario agrega, renombra, ordena y elimina, y la lista vive en `storage.ts` y en el respaldo. Los nombres viejos se convierten con migración; "Nevera" queda como categoría propia para que el usuario decida. El historial conserva el nombre de la categoría al momento de comprar.
+
+## D24 · Modo compra es la vista principal (pedido del usuario, 2026-12-27)
+En una prueba con un usuario externo, marcó toda la compra en "Lista" y nunca vio Modo compra. La app abre en Modo compra en celular y computador; "Lista" pasa a llamarse "Organizar" y va segunda en el selector. Quien tenía guardada la vista vieja pasa una vez a Modo compra. Si alguien marca un producto en Organizar, un aviso (una vez por visita) lo invita a Modo compra. Ajusta T17 y D11.

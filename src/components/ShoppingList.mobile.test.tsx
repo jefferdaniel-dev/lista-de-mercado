@@ -246,12 +246,12 @@ describe("botón Filtros", () => {
     expect(filtersButton().textContent).toBe("Filtros");
   });
 
-  it("el selector de vista ofrece solo Lista y Modo compra, sin abrir el panel", async () => {
+  it("el selector de vista ofrece solo Modo compra y Organizar, sin abrir el panel", async () => {
     await mount();
     const names = within(screen.getByRole("group", { name: "Vista" }))
       .getAllByRole("button")
       .map((b) => b.textContent);
-    expect(names).toEqual(["Lista", "Modo compra"]);
+    expect(names).toEqual(["Modo compra", "Organizar"]);
   });
 
   it("la búsqueda no cuenta", async () => {
@@ -409,6 +409,7 @@ describe("panel Filtros", () => {
 describe("botón flotante", () => {
   it("va centrado abajo y deja pasar los toques a los lados", async () => {
     await mount();
+    fireEvent.click(screen.getByRole("button", { name: "Organizar" }));
     const wrapper = screen.getByRole("button", { name: "Agregar" }).parentElement!;
     expect(wrapper).toHaveClass("fixed", "inset-x-0", "justify-center", "pointer-events-none");
   });
@@ -451,11 +452,13 @@ describe("botón flotante", () => {
 
   it("sin aviso de Deshacer queda abajo", async () => {
     await mount();
+    fireEvent.click(screen.getByRole("button", { name: "Organizar" }));
     expect(screen.getByRole("button", { name: "Agregar" }).parentElement).toHaveClass("bottom-4");
   });
 
   it("con el aviso de Deshacer sube para no taparlo", async () => {
     await mount();
+    fireEvent.click(screen.getByRole("button", { name: "Organizar" }));
     fireEvent.click(openPanel().getByLabelText("Ocultar comprados"));
     fireEvent.click(screen.getByRole("button", { name: "Listo" }));
     fireEvent.click(screen.getByRole("button", { name: "Comprado: Leche" }));

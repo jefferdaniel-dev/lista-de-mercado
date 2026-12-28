@@ -6,7 +6,7 @@ import ItemCards from "./ItemCards";
 import ItemTable from "./ItemTable";
 import { BUTTON } from "./shared";
 
-// En Lista, la tabla y las tarjetas se alternan solo con CSS (640 px): display:none saca la
+// En Organizar, la tabla y las tarjetas se alternan solo con CSS (640 px): display:none saca la
 // presentación oculta del árbol de accesibilidad, así que no hay controles duplicados.
 function Items({
   items,

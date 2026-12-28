@@ -38,8 +38,12 @@ const summary = (label: string) =>
   );
 const pausedButton = (n: number) => screen.getByRole("button", { name: `Pausados (${n})` });
 const expand = (n: number) => fireEvent.click(pausedButton(n));
-const showCards = () => setViewport("narrow");
-const setView = (name: "Lista" | "Modo compra") => fireEvent.click(screen.getByRole("button", { name }));
+// Las tarjetas de Organizar: pantalla angosta y esa vista elegida.
+const showCards = () => {
+  setViewport("narrow");
+  setView("Organizar");
+};
+const setView = (name: "Organizar" | "Modo compra") => fireEvent.click(screen.getByRole("button", { name }));
 
 async function mount() {
   render(<ShoppingList />);
@@ -178,6 +182,7 @@ describe("sección Pausados", () => {
   it("los pausados no salen en la lista principal", async () => {
     store([papa, leche]);
     await mount();
+    setView("Organizar");
     expand(1);
     const [main] = screen.getAllByRole("table");
     expect(within(main).getByRole("button", { name: "Papa" })).toBeInTheDocument();
@@ -210,6 +215,7 @@ describe("sección Pausados", () => {
   it("en tabla, el pausado no tiene casilla de comprado", async () => {
     store([papa, leche]);
     await mount();
+    setView("Organizar");
     expand(1);
     expect(screen.queryByRole("checkbox", { name: "Comprado: Leche" })).not.toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Comprado: Papa" })).toBeInTheDocument();
@@ -224,7 +230,7 @@ describe("sección Pausados", () => {
   const showShop = () => setView("Modo compra");
 
   it.each([
-    ["Lista en pantalla angosta", showCards],
+    ["Organizar en pantalla angosta", showCards],
     ["Modo compra", showShop],
   ])("en %s, el pausado no tiene botón ✓", async (_name, show) => {
     await mountPausedIn(show);
@@ -232,7 +238,7 @@ describe("sección Pausados", () => {
   });
 
   it.each([
-    ["Lista en pantalla angosta", showCards],
+    ["Organizar en pantalla angosta", showCards],
     ["Modo compra", showShop],
   ])("en %s, tocar el pausado abre su detalle", async (_name, show) => {
     await mountPausedIn(show);
@@ -240,9 +246,10 @@ describe("sección Pausados", () => {
     expect(screen.getByRole("dialog", { name: "Detalle de Leche" })).toBeInTheDocument();
   });
 
-  it("en Lista, los pausados usan tabla desde 640 px y tarjetas por debajo", async () => {
+  it("en Organizar, los pausados usan tabla desde 640 px y tarjetas por debajo", async () => {
     store([papa, leche]);
     await mount();
+    setView("Organizar");
     expand(1);
     const section = pausedButton(1).parentElement!;
     expect(section.querySelector("div[class~='max-sm:hidden'] table")).not.toBeNull();
@@ -252,6 +259,7 @@ describe("sección Pausados", () => {
   it("las dos tablas usan columnas fijas para alinearse en escritorio", async () => {
     store([papa, leche]);
     await mount();
+    setView("Organizar");
     expand(1);
     const tables = screen.getAllByRole("table");
     expect(tables).toHaveLength(2);
@@ -261,6 +269,7 @@ describe("sección Pausados", () => {
   it("las dos tablas declaran los mismos anchos de columna", async () => {
     store([papa, leche]);
     await mount();
+    setView("Organizar");
     expand(1);
     const widths = screen
       .getAllByRole("table")
@@ -272,6 +281,7 @@ describe("sección Pausados", () => {
   it("la tabla sigue desplazándose en horizontal en anchos intermedios", async () => {
     store([papa, leche]);
     await mount();
+    setView("Organizar");
     expand(1);
     for (const table of screen.getAllByRole("table")) {
       expect(table.parentElement).toHaveClass("overflow-x-auto");

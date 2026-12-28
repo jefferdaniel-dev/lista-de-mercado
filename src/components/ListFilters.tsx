@@ -5,8 +5,8 @@ import { FREQUENCIES, FREQUENCY_LABELS, type Filters, type View } from "@/lib/ty
 import { BUTTON, PRIMARY } from "./shared";
 
 const VIEWS: { value: View; label: string }[] = [
-  { value: "list", label: "Lista" },
   { value: "shop", label: "Modo compra" },
+  { value: "organize", label: "Organizar" },
 ];
 
 const FIELD = "h-10 rounded-lg border border-fg-dark/60 bg-bg px-3 text-sm text-fg placeholder:text-fg-dark";

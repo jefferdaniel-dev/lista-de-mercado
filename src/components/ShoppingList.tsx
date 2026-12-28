@@ -4,10 +4,11 @@ import { useRef, useState } from "react";
 import { categoryNameError, moveCategory, removeCategory, renameCategory } from "@/lib/categories";
 import { filterItems } from "@/lib/filters";
 import { formatCOP, spendSummary } from "@/lib/pricing";
-import type { Item } from "@/lib/types";
+import type { Item, View } from "@/lib/types";
 import { useBackup } from "@/hooks/useBackup";
 import { useNotices } from "@/hooks/useNotices";
 import { useSavePurchase } from "@/hooks/useSavePurchase";
+import { useShopHint } from "@/hooks/useShopHint";
 import { useShoppingData } from "@/hooks/useShoppingData";
 import CategoriesPanel from "./CategoriesPanel";
 import ItemDetail from "./ItemDetail";
@@ -16,6 +17,7 @@ import ListFilters from "./ListFilters";
 import MoreMenu from "./MoreMenu";
 import SameDayDialog from "./SameDayDialog";
 import SectionNav from "./SectionNav";
+import ShopHint from "./ShopHint";
 import { BUTTON, PRIMARY, plural, randomId } from "./shared";
 import SpendSummary from "./SpendSummary";
 import UndoToast from "./UndoToast";
@@ -30,6 +32,7 @@ export default function ShoppingList() {
   const { loaded, items, categories, canSave, saveFailed, filters, view, commit: commitItems, markSaveFailed, updateFilters, changeView } =
     useShoppingData();
   const notices = useNotices();
+  const shopHint = useShopHint();
   const [editing, setEditing] = useState<{ id: string | null; newId: string; snapshot: Item | null } | null>(null);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [undo, setUndo] = useState<{ id: string; name: string; key: number; kind: "bought" | "paused" } | null>(null);
@@ -48,6 +51,7 @@ export default function ShoppingList() {
     notices.clear();
     const target = items.find((i) => i.id === id);
     commit(items.map((i) => (i.id === id ? { ...i, bought: !i.bought } : i)));
+    if (target && !target.bought && view === "organize") shopHint.offer();
     // Con el filtro activo, el producto marcado sale de la vista: se ofrece deshacer.
     if (target && !target.bought && filters.hideBought)
       setUndo({ id, name: target.name, key: ++noticeCount.current, kind: "bought" });
@@ -57,6 +61,17 @@ export default function ShoppingList() {
   function undoToggle() {
     if (!undo) return;
     commit(items.map((i) => (i.id === undo.id ? (undo.kind === "paused" ? { ...i, paused: false } : { ...i, bought: false }) : i)));
+    heading.current?.focus();
+  }
+
+  function switchView(next: View) {
+    shopHint.close();
+    changeView(next);
+  }
+
+  // El botón del aviso desaparece al tocarlo: el foco pasa al encabezado.
+  function goShopping() {
+    switchView("shop");
     heading.current?.focus();
   }
 
@@ -96,12 +111,13 @@ export default function ShoppingList() {
       return;
     }
     notices.clear();
-    const wasPaused = items.find((i) => i.id === item.id)?.paused;
+    const before = items.find((i) => i.id === item.id);
     commit(exists ? items.map((i) => (i.id === item.id ? item : i)) : [...items, item]);
     setEditing(null);
     if (!exists) notices.showStatus(`${item.name} agregado`);
-    else if (item.paused && wasPaused === false)
+    else if (item.paused && before?.paused === false)
       setUndo({ id: item.id, name: item.name, key: ++noticeCount.current, kind: "paused" });
+    if (view === "organize" && item.bought && !before?.bought) shopHint.offer();
   }
 
   const counts: Record<string, number> = {};
@@ -253,6 +269,15 @@ export default function ShoppingList() {
       >
         {notices.status}
       </p>
+      <ShopHint
+        // Mientras hay un aviso de éxito arriba, este espera para no quedar debajo.
+        open={shopHint.open && view === "organize" && !notices.status}
+        onShop={goShopping}
+        onClose={() => {
+          shopHint.close();
+          heading.current?.focus({ preventScroll: true });
+        }}
+      />
 
       {!loaded ? (
         <p className="text-fg-dark">Cargando…</p>
@@ -282,7 +307,7 @@ export default function ShoppingList() {
                 categories={categories}
                 view={view}
                 onFilters={updateFilters}
-                onView={changeView}
+                onView={switchView}
                 onUncheck={() => uncheckAll(true)}
                 boughtCount={boughtCount}
               />

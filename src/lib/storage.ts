@@ -227,8 +227,8 @@ function parseFilters(data: unknown, categories: string[]): Filters | null {
 }
 
 function parseView(data: unknown): View | null {
-  if (data === "table" || data === "cards") return "list";
-  return data === "list" || data === "shop" ? data : null;
+  // Los valores viejos ("list", "table", "cards") pasan a Modo compra.
+  return data === "organize" ? "organize" : "shop";
 }
 
 function read<T>(key: string, parse: (data: unknown) => T | null): T | null {
@@ -386,7 +386,7 @@ export const saveFilters = (filters: Filters): void => {
   write(KEYS.filters, filters);
 };
 
-export const loadView = (): View => read(KEYS.view, parseView) ?? "list";
+export const loadView = (): View => read(KEYS.view, parseView) ?? "shop";
 export const saveView = (view: View): void => {
   write(KEYS.view, view);
 };
