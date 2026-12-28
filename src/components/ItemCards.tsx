@@ -23,7 +23,7 @@ const CHECK = (
 
 // Filas compactas para celular. El botón del nombre se estira (after:inset-0) para que tocar la fila
 // abra el detalle; los botones de la fila quedan por encima (z-10) y hacen solo lo suyo.
-// En la Lista el emoji es el botón de comprado y a la derecha van Pausar, Editar y Eliminar a la vista;
+// En Organizar el emoji es el botón de comprado y a la derecha van Pausar, Editar y Eliminar a la vista;
 // la cantidad y el precio solo salen en Modo compra, para que el nombre tenga espacio.
 // En Modo compra el botón de comprado es el círculo de la derecha.
 export default function ItemCards({ items, variant, onToggle, onOpen, onDelete, onPause, paused = false }: Props) {

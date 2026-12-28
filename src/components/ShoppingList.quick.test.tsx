@@ -41,23 +41,24 @@ async function mount() {
 
 beforeEach(() => {
   localStorage.clear();
+  localStorage.setItem("lista-mercado:view", JSON.stringify("organize"));
   store([leche, queso, pan]);
 });
 afterEach(() => vi.restoreAllMocks());
 
 describe("filtros por vista", () => {
-  it("Lista y Modo compra guardan cada una sus filtros", async () => {
+  it("Organizar y Modo compra guardan cada una sus filtros", async () => {
     await mount();
     inShop();
     fireEvent.change(category(), { target: { value: "Panadería" } });
-    fireEvent.click(screen.getByRole("button", { name: "Lista" }));
+    fireEvent.click(screen.getByRole("button", { name: "Organizar" }));
     expect(category()).toHaveValue("");
     expect(screen.getByRole("button", { name: "Leche" })).toBeInTheDocument();
     inShop();
     expect(category()).toHaveValue("Panadería");
   });
 
-  it("un filtro puesto en Lista no aparece en Modo compra", async () => {
+  it("un filtro puesto en Organizar no aparece en Modo compra", async () => {
     await mount();
     fireEvent.change(category(), { target: { value: "Panadería" } });
     inShop();
@@ -65,7 +66,7 @@ describe("filtros por vista", () => {
   });
 });
 
-describe("pausar rápido en Lista", () => {
+describe("pausar rápido en Organizar", () => {
   it("en la tabla, Pausar lo manda a Pausados y ofrece Deshacer", async () => {
     await mount();
     fireEvent.click(screen.getByRole("button", { name: "Pausar Leche" }));
@@ -135,7 +136,7 @@ describe("botones de cada fila en el celular", () => {
     expect(screen.getByRole("button", { name: "Eliminar Leche" })).toBeInTheDocument();
   });
 
-  it("la Lista no muestra cantidad ni precio; Modo compra sí", async () => {
+  it("Organizar no muestra cantidad ni precio; Modo compra sí", async () => {
     await mount();
     const row = () => within(screen.getByRole("button", { name: "Leche" }).closest("li")!);
     expect(row().queryByText("1 und")).not.toBeInTheDocument();

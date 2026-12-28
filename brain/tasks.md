@@ -3,7 +3,7 @@
 Estados: `pending` · `in_progress` · `blocked` · `done` · `descartada`
 Responsable: **usuario** (requiere su cuenta o datos privados) · **agente** (vía `/hiruzen`).
 
-**Siguiente:** que el usuario revise y fusione el PR de T29 (`mejoras-celular`). Después T27 (configuración del hogar) y Firebase (T21 a T24).
+**Siguiente:** que el usuario revise y fusione el PR #6 (T30). Después T27 (configuración del hogar) y Firebase (T21 a T24).
 
 ## Fase 1 — MVP local (localStorage)
 
@@ -266,6 +266,16 @@ Criterio de aceptación:
 5. Al eliminar una categoría con productos se elige a cuál pasan, con el conteo a la vista ("3 productos pasan a…"). Sin productos se elimina directo. Renombrar cambia la categoría de sus productos. El filtro activo se ajusta solo. El historial no cambia: guarda el nombre que tenía cada producto al comprarlo.
 6. En el detalle del producto, el selector de Categoría muestra la lista en su orden y termina en "+ Nueva categoría", que crea una y la deja elegida. Un producto nuevo empieza en "Otros", o en la primera categoría si "Otros" no existe.
 7. Filtros, tabla, tarjetas y Modo compra muestran las categorías nuevas. Accesible y responsive, con tokens del tema.
+
+### T30 · Modo compra como vista principal — `done` (rama `modo-compra-principal`, PR #6) (pedido del usuario, 2026-12-27)
+Origen: prueba con un usuario externo, que marcó toda la compra en "Lista" y nunca usó Modo compra. El usuario confirmó: abrir en Modo compra en celular y computador, pasar una vez a Modo compra a quien ya tenga "Lista" guardada, renombrar "Lista" a "Organizar" y avisar si alguien marca productos en Organizar. Ajusta T17, D11 y D24. Rehecha sobre main tras T29 (el primer intento partía de un main viejo).
+Criterio de aceptación:
+1. Sin vista guardada, la app abre en Modo compra, en cualquier ancho.
+2. El selector muestra "Modo compra | Organizar", en ese orden, en celular y computador. "Organizar" se ve y funciona como la "Lista" de hoy (D24: Pausar, Editar, Eliminar, acciones con lo filtrado; tabla desde 640 px, filas por debajo). Los textos de la UI que nombran la vista "Lista" pasan a "Organizar".
+3. Migración única de la preferencia de vista, con prueba: `View` pasa a `"shop" | "organize"`. Al leer, `"list"`, `"table"` y `"cards"` se leen como `"shop"`; `"organize"` y `"shop"` siguen igual; inválido o vacío → `"shop"`. Quien elige Organizar después lo conserva al recargar. Los filtros de Organizar siguen en `lista-mercado:filters-list` (la clave no cambia, así que no se pierden) y los de Modo compra en `lista-mercado:filters`. Ningún producto, filtro ni historial se toca (D4).
+4. En Organizar, al marcar un producto como comprado aparece un aviso corto: "¿Estás comprando? Usa Modo compra para ver tu avance y guardar la compra.", con un botón "Ir a Modo compra" que cambia la vista y otro "Cerrar aviso" (×), porque el aviso no se cierra solo. Vale para cualquier forma de marcar en Organizar (fila, tabla y "Comprado" en el detalle). Aparece una vez por visita (hasta recargar); cerrarlo no lo vuelve a mostrar; desmarcar no lo muestra. Cerrarlo no mueve la página. No tapa el botón Agregar ni el aviso de Deshacer.
+5. Todo lo demás de Modo compra queda igual (progreso, ayuda, "Terminar y guardar compra", "Desmarcar todos").
+6. Pruebas por rol y texto: vista por defecto, orden y nombres del selector, migración de cada valor viejo, filtros por vista intactos tras la migración, aviso en Organizar (aparece al marcar por fila y por detalle, no al desmarcar, una sola vez, el botón cambia la vista). Las pruebas existentes que dependen de "Lista" por defecto eligen "Organizar" de forma explícita. Accesible y responsive (320 px), con tokens del tema. `npm run build` pasa.
 
 ### T29 · Celular más cómodo — `done` (rama `mejoras-celular`, PR abierto, 2026-12-14)
 Hecho según el diseño aprobado por el usuario el 2026-12-14 (D24): barra con oso y ☰ en todas las secciones, filtros por vista, pausar rápido y en lote, botón redondo "Agregar" abajo a la derecha que se encoge al bajar, filas unificadas y categorías revisadas (D23). Lo que sigue es el plan original.

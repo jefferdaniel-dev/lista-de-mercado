@@ -36,7 +36,7 @@ export const KEYS = {
   categoriesBackup: "lista-mercado:categories-backup:",
   history: "lista-mercado:history",
   historyBackup: "lista-mercado:history-backup:",
-  // Filtros de Modo compra (la clave de siempre) y de la Lista, que van por separado.
+  // Filtros de Modo compra (la clave de siempre) y de Organizar, que van por separado.
   filters: "lista-mercado:filters",
   listFilters: "lista-mercado:filters-list",
   view: "lista-mercado:view",
@@ -242,8 +242,8 @@ function parseFilters(data: unknown, categories: string[]): Filters | null {
 }
 
 function parseView(data: unknown): View | null {
-  if (data === "table" || data === "cards") return "list";
-  return data === "list" || data === "shop" ? data : null;
+  // Los valores viejos ("list", "table", "cards") caen al valor por defecto, Modo compra.
+  return data === "organize" || data === "shop" ? data : null;
 }
 
 function read<T>(key: string, parse: (data: unknown) => T | null): T | null {
@@ -344,7 +344,7 @@ export const backupItems = (items: Item[]): boolean =>
 
 const filtersKey = (view: View) => (view === "shop" ? KEYS.filters : KEYS.listFilters);
 
-// Cada vista guarda sus filtros: la Lista arranca limpia aunque Modo compra tenga filtros puestos.
+// Cada vista guarda sus filtros: Organizar arranca limpio aunque Modo compra tenga filtros puestos.
 export const loadFilters = (categories: string[], view: View = "shop"): Filters =>
   read(filtersKey(view), (data) => parseFilters(data, categories)) ?? DEFAULT_FILTERS;
 
@@ -413,7 +413,7 @@ export const saveFilters = (filters: Filters, view: View = "shop"): void => {
   write(filtersKey(view), filters);
 };
 
-export const loadView = (): View => read(KEYS.view, parseView) ?? "list";
+export const loadView = (): View => read(KEYS.view, parseView) ?? "shop";
 export const saveView = (view: View): void => {
   write(KEYS.view, view);
 };

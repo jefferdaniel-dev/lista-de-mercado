@@ -5,10 +5,11 @@ import { categoryNameError, moveCategory, removeCategory, renameCategory } from 
 import { filterItems } from "@/lib/filters";
 import { formatCOP, spendSummary } from "@/lib/pricing";
 import { backupItems } from "@/lib/storage";
-import type { Item } from "@/lib/types";
+import type { Item, View } from "@/lib/types";
 import { useBackup } from "@/hooks/useBackup";
 import { useNotices } from "@/hooks/useNotices";
 import { useSavePurchase } from "@/hooks/useSavePurchase";
+import { useShopHint } from "@/hooks/useShopHint";
 import { useShoppingData } from "@/hooks/useShoppingData";
 import CategoriesPanel from "./CategoriesPanel";
 import ItemDetail from "./ItemDetail";
@@ -16,6 +17,7 @@ import ItemsView from "./ItemsView";
 import ListFilters from "./ListFilters";
 import SameDayDialog from "./SameDayDialog";
 import SectionNav from "./SectionNav";
+import ShopHint from "./ShopHint";
 import { BUTTON, PRIMARY, plural, randomId } from "./shared";
 import SpendSummary from "./SpendSummary";
 import UndoToast from "./UndoToast";
@@ -42,6 +44,7 @@ export default function ShoppingList() {
     changeView,
   } = useShoppingData();
   const notices = useNotices();
+  const shopHint = useShopHint();
   const [editing, setEditing] = useState<{ id: string | null; newId: string; snapshot: Item | null } | null>(null);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   // Deshacer vuelve a la lista de antes: cualquier otro cambio cierra el aviso, así nunca pisa algo nuevo.
@@ -75,6 +78,7 @@ export default function ShoppingList() {
     notices.clear();
     const target = items.find((i) => i.id === id);
     commit(items.map((i) => (i.id === id ? { ...i, bought: !i.bought } : i)));
+    if (view === "organize" && target && !target.bought) shopHint.offer();
     // Con el filtro activo, el producto marcado sale de la vista: se ofrece deshacer.
     if (target && !target.bought && filters.hideBought) offerUndo(`${target.name} marcado`, items);
   }
@@ -131,11 +135,12 @@ export default function ShoppingList() {
       return;
     }
     notices.clear();
-    const wasPaused = items.find((i) => i.id === item.id)?.paused;
+    const before = items.find((i) => i.id === item.id);
     commit(exists ? items.map((i) => (i.id === item.id ? item : i)) : [...items, item]);
     setEditing(null);
+    if (view === "organize" && item.bought && !before?.bought) shopHint.offer();
     if (!exists) notices.showStatus(`${item.name} agregado`);
-    else if (item.paused && wasPaused === false) offerUndo(pausedMessage(item.name), items);
+    else if (item.paused && before?.paused === false) offerUndo(pausedMessage(item.name), items);
   }
 
   const counts: Record<string, number> = {};
@@ -221,6 +226,19 @@ export default function ShoppingList() {
     (back?.isConnected ? back : heading.current)?.focus();
   };
   const openFile = () => fileInput.current?.click();
+  const switchView = (next: View) => {
+    shopHint.close();
+    changeView(next);
+  };
+  // El botón que se tocó desaparece con el aviso: el foco pasa al encabezado.
+  const goToShop = () => {
+    switchView("shop");
+    heading.current?.focus();
+  };
+  const closeShopHint = () => {
+    shopHint.close();
+    heading.current?.focus({ preventScroll: true });
+  };
   const shopping = view === "shop";
 
   const storageWarning = !canSave
@@ -245,7 +263,7 @@ export default function ShoppingList() {
       />
       {/* Lo que va fijo abajo en el celular (botón Agregar, barra de guardar) lo despeja el pie de página (Footer). */}
       <main
-        data-bottom-ui={loaded && items.length > 0 ? (shopping ? "shop" : "list") : undefined}
+        data-bottom-ui={loaded && items.length > 0 ? (shopping ? "shop" : "organize") : undefined}
         className={`mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 pb-8 pt-6 sm:px-6 sm:pt-8 ${shopping ? "sm:pb-28" : "sm:pb-8"}`}
       >
         <header className="flex items-start justify-between gap-3 sm:items-center sm:gap-4">
@@ -334,7 +352,7 @@ export default function ShoppingList() {
                   categories={categories}
                   view={view}
                   onFilters={updateFilters}
-                  onView={changeView}
+                  onView={switchView}
                 />
 
                 {!shopping && narrowed && filtered.length > 0 && (
@@ -456,6 +474,12 @@ export default function ShoppingList() {
             </button>
           </div>
         )}
+
+        <ShopHint
+          open={shopHint.open && !shopping && !notices.status}
+          onShop={goToShop}
+          onClose={closeShopHint}
+        />
 
         <UndoToast
           message={undo?.message ?? null}

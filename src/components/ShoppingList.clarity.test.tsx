@@ -39,6 +39,7 @@ async function mount() {
 beforeEach(() => {
   setViewport("narrow");
   localStorage.clear();
+  localStorage.setItem("lista-mercado:view", JSON.stringify("organize"));
   store([papa, leche, arroz]);
 });
 afterEach(() => vi.restoreAllMocks());
@@ -69,7 +70,7 @@ describe("selector de vista en el celular", () => {
   it("está fuera del panel de Filtros y el panel ya no lo trae", async () => {
     await mount();
     const views = screen.getByRole("group", { name: "Vista" });
-    expect(within(views).getByRole("button", { name: "Lista" })).toBeInTheDocument();
+    expect(within(views).getByRole("button", { name: "Organizar" })).toBeInTheDocument();
     expect(within(views).getByRole("button", { name: "Modo compra" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^Filtros/ }));
     const panel = within(screen.getByRole("dialog", { name: "Filtros" }));

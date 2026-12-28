@@ -22,9 +22,9 @@ export function useShoppingData() {
   const [categories, setCategories] = useState<string[]>([]);
   const [canSave, setCanSave] = useState(true);
   const [saveFailed, setSaveFailed] = useState(false);
-  // Cada vista tiene sus filtros: lo que se filtra en Modo compra no aparece en la Lista.
-  const [filtersByView, setFiltersByView] = useState<Record<View, Filters>>({ list: DEFAULT_FILTERS, shop: DEFAULT_FILTERS });
-  const [view, setView] = useState<View>("list");
+  // Cada vista tiene sus filtros: lo que se filtra en Modo compra no aparece en Organizar.
+  const [filtersByView, setFiltersByView] = useState<Record<View, Filters>>({ shop: DEFAULT_FILTERS, organize: DEFAULT_FILTERS });
+  const [view, setView] = useState<View>("shop");
   const filters = filtersByView[view];
 
   // localStorage solo existe en el navegador: se lee tras montar para no romper la hidratación,
@@ -40,7 +40,7 @@ export function useShoppingData() {
     };
     const readFilters = (items: Item[]) => {
       const categories = loadCategories(items);
-      setFiltersByView({ list: loadFilters(categories, "list"), shop: loadFilters(categories, "shop") });
+      setFiltersByView({ shop: loadFilters(categories, "shop"), organize: loadFilters(categories, "organize") });
     };
     const readAll = () => {
       readFilters(readItems());
@@ -91,7 +91,7 @@ export function useShoppingData() {
 
   // Renombrar o eliminar una categoría cambia el filtro de las dos vistas.
   function updateCategoryFilter(from: string, to: string) {
-    for (const v of ["list", "shop"] as const) {
+    for (const v of ["shop", "organize"] as const) {
       const current = filtersByView[v];
       if (current.category !== from) continue;
       const next = { ...current, category: to };
