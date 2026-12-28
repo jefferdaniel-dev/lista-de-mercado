@@ -49,6 +49,7 @@ const openPanel = () => {
 beforeEach(() => {
   setViewport("narrow");
   localStorage.clear();
+  localStorage.setItem("lista-mercado:view", JSON.stringify("organize"));
   store([papa, leche]);
 });
 const urlApi = {
@@ -258,12 +259,12 @@ describe("botón Filtros", () => {
     expect(filtersButton().textContent).toBe("Filtros");
   });
 
-  it("el selector de vista ofrece solo Lista y Modo compra, sin abrir el panel", async () => {
+  it("el selector de vista ofrece solo Modo compra y Organizar, sin abrir el panel", async () => {
     await mount();
     const names = within(screen.getByRole("group", { name: "Vista" }))
       .getAllByRole("button")
       .map((b) => b.textContent);
-    expect(names).toEqual(["Lista", "Modo compra"]);
+    expect(names).toEqual(["Modo compra", "Organizar"]);
   });
 
   it("la búsqueda no cuenta", async () => {
@@ -497,8 +498,8 @@ describe("botón flotante", () => {
       </>,
     );
     await screen.findByRole("region", { name: "Resumen de gasto" });
-    expect(document.querySelector("main[data-bottom-ui=list] ~ footer")).toBe(screen.getByRole("contentinfo"));
-    expect(screen.getByRole("contentinfo")).toHaveClass("max-sm:[main[data-bottom-ui=list]~&]:pb-24");
+    expect(document.querySelector("main[data-bottom-ui=organize] ~ footer")).toBe(screen.getByRole("contentinfo"));
+    expect(screen.getByRole("contentinfo")).toHaveClass("max-sm:[main[data-bottom-ui=organize]~&]:pb-24");
   });
 
   it("en Modo compra el espacio del pie cubre también la barra de guardar", async () => {

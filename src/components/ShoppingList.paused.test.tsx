@@ -40,14 +40,17 @@ const summary = (label: string) =>
 const pausedButton = (n: number) => screen.getByRole("button", { name: `Pausados (${n})` });
 const expand = (n: number) => fireEvent.click(pausedButton(n));
 const showCards = () => setViewport("narrow");
-const setView = (name: "Lista" | "Modo compra") => fireEvent.click(screen.getByRole("button", { name }));
+const setView = (name: "Organizar" | "Modo compra") => fireEvent.click(screen.getByRole("button", { name }));
 
 async function mount() {
   render(<ShoppingList />);
   await screen.findByRole("region", { name: "Resumen de gasto" });
 }
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  localStorage.setItem("lista-mercado:view", JSON.stringify("organize"));
+});
 afterEach(() => vi.restoreAllMocks());
 
 describe("pausar desde el detalle", () => {
@@ -214,7 +217,7 @@ describe("sección Pausados", () => {
   const showShop = () => setView("Modo compra");
 
   it.each([
-    ["Lista en pantalla angosta", showCards],
+    ["Organizar en pantalla angosta", showCards],
     ["Modo compra", showShop],
   ])("en %s, el pausado no tiene botón ✓", async (_name, show) => {
     await mountPausedIn(show);
@@ -222,7 +225,7 @@ describe("sección Pausados", () => {
   });
 
   it.each([
-    ["Lista en pantalla angosta", showCards],
+    ["Organizar en pantalla angosta", showCards],
     ["Modo compra", showShop],
   ])("en %s, tocar el pausado abre su detalle", async (_name, show) => {
     await mountPausedIn(show);
@@ -230,7 +233,7 @@ describe("sección Pausados", () => {
     expect(screen.getByRole("dialog", { name: "Detalle de Leche" })).toBeInTheDocument();
   });
 
-  it("en Lista, los pausados usan tabla desde 640 px y tarjetas por debajo", async () => {
+  it("en Organizar, los pausados usan tabla desde 640 px y tarjetas por debajo", async () => {
     store([papa, leche]);
     await mount();
     const section = pausedButton(1).parentElement!;

@@ -471,33 +471,42 @@ describe("filtros", () => {
 describe("vista", () => {
   const stored = (value: unknown) => localStorage.setItem("lista-mercado:view", JSON.stringify(value));
 
-  it("sin nada guardado devuelve list", () => {
-    expect(loadView()).toBe("list");
+  it("sin nada guardado devuelve shop", () => {
+    expect(loadView()).toBe("shop");
   });
 
-  it("guarda y recupera list y shop", () => {
+  it("guarda y recupera organize y shop", () => {
+    saveView("organize");
+    expect(loadView()).toBe("organize");
     saveView("shop");
     expect(loadView()).toBe("shop");
-    saveView("list");
-    expect(loadView()).toBe("list");
   });
 
-  it.each(["table", "cards"])("lee el valor viejo %s como list", (old) => {
+  it.each(["list", "table", "cards"])("lee el valor viejo %s como shop", (old) => {
     stored(old);
-    expect(loadView()).toBe("list");
+    expect(loadView()).toBe("shop");
   });
 
   it("deja intacta la clave guardada al leer un valor viejo", () => {
-    stored("cards");
+    stored("list");
     loadView();
-    expect(localStorage.getItem("lista-mercado:view")).toBe(JSON.stringify("cards"));
+    expect(localStorage.getItem("lista-mercado:view")).toBe(JSON.stringify("list"));
   });
 
-  it("valor inválido o JSON corrupto cae al valor por defecto", () => {
-    stored("grid");
-    expect(loadView()).toBe("list");
-    localStorage.setItem("lista-mercado:view", "{{");
-    expect(loadView()).toBe("list");
+  it("valor inválido, vacío o JSON corrupto cae a shop", () => {
+    for (const raw of [JSON.stringify("grid"), JSON.stringify(""), "", "{{"]) {
+      localStorage.setItem("lista-mercado:view", raw);
+      expect(loadView()).toBe("shop");
+    }
+  });
+
+  it("los filtros de Organizar se siguen leyendo de filters-list y los de Modo compra de filters", () => {
+    const organize = { ...DEFAULT_FILTERS, search: "papa" };
+    const shop = { ...DEFAULT_FILTERS, search: "leche" };
+    localStorage.setItem("lista-mercado:filters-list", JSON.stringify(organize));
+    localStorage.setItem("lista-mercado:filters", JSON.stringify(shop));
+    expect(loadFilters(CATEGORIES, "organize")).toEqual(organize);
+    expect(loadFilters(CATEGORIES, "shop")).toEqual(shop);
   });
 });
 

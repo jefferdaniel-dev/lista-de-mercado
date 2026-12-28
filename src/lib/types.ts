@@ -42,7 +42,7 @@ export type Filters = {
   frequency: Frequency[];
 };
 
-export type View = "list" | "shop";
+export type View = "shop" | "organize";
 
 export type PurchaseItem = Pick<
   Item,

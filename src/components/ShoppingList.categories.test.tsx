@@ -56,6 +56,7 @@ const openNew = () => {
 beforeEach(() => {
   setViewport("wide");
   localStorage.clear();
+  localStorage.setItem("lista-mercado:view", JSON.stringify("organize"));
   store([leche, pan, queso]);
 });
 afterEach(() => vi.restoreAllMocks());
