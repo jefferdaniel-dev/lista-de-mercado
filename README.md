@@ -1,38 +1,24 @@
-<p align="center">
-  <img src="docs/banner.svg" alt="Lista del mercado: del menú al carrito, sin perder la cuenta" width="100%">
+<div align="center">
+
+<img src="docs/readme/portada.svg" alt="Lista del mercado: del menú al carrito, sin perder la cuenta" width="100%">
+
+<p><b>Del menú al carrito, sin perder la cuenta.</b><br>Planea el menú de dos semanas, arma la lista y lleva en el supermercado cuánto vas gastando y cuánto falta.</p>
+
+<p>
+<img src="https://img.shields.io/badge/Next.js-F7768E?style=flat-square&logo=nextdotjs&logoColor=1A1B26" alt="Next.js">
+<img src="https://img.shields.io/badge/React-F7768E?style=flat-square&logo=react&logoColor=1A1B26" alt="React">
+<img src="https://img.shields.io/badge/TypeScript-7AA2F7?style=flat-square&logo=typescript&logoColor=1A1B26" alt="TypeScript">
+<img src="https://img.shields.io/badge/Tailwind_CSS-F7768E?style=flat-square&logo=tailwindcss&logoColor=1A1B26" alt="Tailwind CSS">
+<img src="https://img.shields.io/badge/Vitest-9ECE6A?style=flat-square&logo=vitest&logoColor=1A1B26" alt="Vitest">
+<img src="https://img.shields.io/badge/Vercel-7DCFFF?style=flat-square&logo=vercel&logoColor=1A1B26" alt="Vercel">
+<img src="https://img.shields.io/badge/Claude_Code-BB9AF7?style=flat-square&logo=anthropic&logoColor=1A1B26" alt="Claude Code">
 </p>
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white" alt="Next.js 16">
-  <img src="https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&logoColor=white" alt="TypeScript 5">
-  <img src="https://img.shields.io/badge/Tailwind_CSS-4-06b6d4?logo=tailwindcss&logoColor=white" alt="Tailwind CSS 4">
-  <img src="https://img.shields.io/badge/pruebas-511_%E2%9C%93-3fb950?logo=vitest&logoColor=white" alt="511 pruebas">
-  <img src="https://img.shields.io/badge/Vercel-Hobby-000000?logo=vercel&logoColor=white" alt="Vercel Hobby">
-  <img src="https://img.shields.io/badge/costo-%240_%C2%B7_capa_gratuita-9d7cd8" alt="Costo: $0, capa gratuita">
-</p>
+<a href="https://lista-de-mercado-cyan.vercel.app">🌐 Abrir la app</a> · <a href="#-así-se-ve">🎬 Así se ve</a> · <a href="#-qué-hace">✨ Qué hace</a> · <a href="#️-cómo-funciona">⚙️ Cómo funciona</a> · <a href="#-empezar">🚀 Empezar</a> · <a href="#-pendientes">✅ Pendientes</a>
 
-<p align="center">
-  <a href="https://lista-de-mercado-cyan.vercel.app">🌐 Abrir la app</a> · <a href="#️-cómo-funciona">⚙️ Cómo funciona</a> · <a href="#️-cómo-se-llevará-a-cabo">🗺️ Hoja de ruta</a> · <a href="#-empezar">🚀 Empezar</a>
-</p>
+</div>
 
-## ✨ Qué hace
-
-<table>
-  <tr>
-    <td width="50%">📋 <b>Tabla, tarjetas y modo compra</b><br>Tres vistas: planear en el computador y marcar rápido en el supermercado.</td>
-    <td width="50%">⚡ <b>Filtros al instante</b><br>Con "Ocultar comprados", lo que marcas desaparece en el momento. "Desmarcar todos" deja la canasta lista para el siguiente mercado.</td>
-  </tr>
-  <tr>
-    <td>💰 <b>Precios y gasto en vivo</b><br>Precio por kg o total, descuentos, y cuánto llevas gastado y cuánto falta.</td>
-    <td>🍽️ <b>Menú de dos semanas</b><br>7 días × 5 comidas, con un plato aparte y opcional para el bebé.</td>
-  </tr>
-  <tr>
-    <td>💾 <b>Tus datos no se pierden</b><br>Guardado versionado con respaldo automático, y descarga o carga en JSON.</td>
-    <td>🌙 <b>Tema Tokyo Night</b><br>Los colores del tema de VS Code, accesible y responsive.</td>
-  </tr>
-</table>
-
-## 🎬 Así se usa
+## 🎬 Así se ve
 
 <table>
   <tr>
@@ -64,6 +50,23 @@
 
 <sub>La demo y las capturas usan datos de ejemplo.</sub>
 
+## ✨ Qué hace
+
+<table>
+  <tr>
+    <td width="50%">📋 <b>Tabla, tarjetas y modo compra</b><br>Tres vistas: planear en el computador y marcar rápido en el supermercado.</td>
+    <td width="50%">⚡ <b>Filtros al instante</b><br>Con "Ocultar comprados", lo que marcas desaparece en el momento. "Desmarcar todos" deja la canasta lista para el siguiente mercado.</td>
+  </tr>
+  <tr>
+    <td>💰 <b>Precios y gasto en vivo</b><br>Precio por kg o total, descuentos, y cuánto llevas gastado y cuánto falta.</td>
+    <td>🍽️ <b>Menú de dos semanas</b><br>7 días × 5 comidas, con un plato aparte y opcional para el bebé.</td>
+  </tr>
+  <tr>
+    <td>💾 <b>Tus datos no se pierden</b><br>Guardado versionado con respaldo automático, y descarga o carga en JSON.</td>
+    <td>🌙 <b>Tema Tokyo Night</b><br>Los colores del tema de VS Code, accesible y responsive.</td>
+  </tr>
+</table>
+
 ## ⚙️ Cómo funciona
 
 <p align="center">
@@ -76,16 +79,6 @@
   - Si un dato se daña, se conservan los válidos y el original se respalda antes de escribir.
   - Si cambia el formato, se migra sin perder nada.
 - **Copia de seguridad.** "Descargar JSON" guarda tu lista y "Cargar JSON" la restaura en otro dispositivo.
-
-## 🗺️ Cómo se llevará a cabo
-
-| Fase | Qué trae | Estado |
-|---|---|---|
-| **1 · MVP local** | Lista, filtros, precios, menú de dos semanas y datos en el navegador | ✅ Hecho |
-| **2 · Firebase** | Inicio de sesión y una lista por usuario en Firestore, sincronizada entre dispositivos | 🔜 Siguiente |
-| **3 · IA y precios** | Un agente con LangGraph arma el mercado a partir del menú y compara precios en Olímpica, Carulla, Jumbo y S Mercado | 🧪 Planeado |
-
-Todo usa planes gratuitos: Vercel Hobby y Firebase Spark.
 
 ## 🚀 Empezar
 
@@ -105,7 +98,33 @@ npm run dev      # http://localhost:3000
 
 La app arranca vacía. Agrega productos o carga un JSON con "Cargar JSON".
 
-## 🥷 Cómo se construye
+## 🧪 Pruebas
+
+Cada tarea se escribe con la prueba primero. Las pruebas usan Vitest y Testing Library, y antes de subir un cambio corren también el lint y el build:
+
+```bash
+npm test
+npm run lint
+npm run build
+```
+
+## ✅ Pendientes
+
+- [x] **Fase 1 · MVP local:** lista, filtros, precios, menú de dos semanas y datos en el navegador
+- [ ] **Fase 2 · Firebase:** inicio de sesión y una lista por usuario en Firestore, sincronizada entre dispositivos
+- [ ] **Fase 3 · IA y precios:** un agente con LangGraph arma el mercado a partir del menú y compara precios en Olímpica, Carulla, Jumbo y S Mercado
+
+Todo usa planes gratuitos: Vercel Hobby y Firebase Spark.
+
+## 📚 Documentación
+
+| Archivo | Qué tiene |
+|---|---|
+| [CLAUDE.md](CLAUDE.md) | Reglas del proyecto |
+| [.claude/agents/](.claude/agents) | Los agentes que construyen la app |
+| [brain/](brain) | Tareas, decisiones y bitácora |
+
+### Cómo se construye
 
 Cada tarea pasa por un equipo de agentes de [Claude Code](https://claude.com/claude-code). Escriben la prueba primero y guardan su memoria en [`brain/`](brain), con tareas, decisiones y bitácora.
 
@@ -120,12 +139,6 @@ Cada tarea pasa por un equipo de agentes de [Claude Code](https://claude.com/cla
 | 🌸 **INO** | Auditoría de UX/UI: usa la app como un usuario real, bajo pedido |
 | 🐸 **JIRAIYA** | QA funcional en el navegador: casos límite, datos y regresiones, bajo pedido |
 | 💉 **TSUNADE** | Diagnostica un fallo antes de reintentar |
-
-Las reglas del proyecto están en [`CLAUDE.md`](CLAUDE.md) y los agentes en [`.claude/agents/`](.claude/agents).
-
-## 🧰 Stack
-
-Next.js (App Router) · React · TypeScript · Tailwind CSS · Vitest + Testing Library · Vercel
 
 ## 📄 Licencia
 

@@ -3,7 +3,7 @@
 Estados: `pending` · `in_progress` · `blocked` · `done` · `descartada`
 Responsable: **usuario** (requiere su cuenta o datos privados) · **agente** (vía `/hiruzen`).
 
-**Siguiente:** diseñar T29 en el canvas (celular más cómodo, prioritaria) y que el usuario elija; luego su criterio. Después T27 (configuración del hogar) y Firebase (T21 a T24).
+**Siguiente:** que el usuario revise y fusione el PR de T29 (`mejoras-celular`). Después T27 (configuración del hogar) y Firebase (T21 a T24).
 
 ## Fase 1 — MVP local (localStorage)
 
@@ -126,7 +126,7 @@ Idea (sin construir):
 - Mientras se escribe el nombre, aparecen 1–4 sugerencias tocables bajo el campo ("banano" → 🍌). Tocar una la pone en el campo.
 - Diccionario local de palabras del mercado (frutas, verduras, carnes, nevera, abarrotes, aseo) en `src/lib`; coincidencia sin tildes, mayúsculas ni plural (banano/bananos/Banano).
 - Sin API ni dependencias nuevas. Pruebas: "Bananos" sugiere 🍌; nombre sin coincidencia no muestra sugerencias; tocar la sugerencia la deja en el campo.
-- Respuestas del usuario (2026-12-08): se sugieren emojis (el exacto y los parecidos), no productos de la lista; nada se pone solo: el usuario toca la sugerencia, y si el campo queda vacío al guardar se usa 🛒.
+- Respuestas del usuario (2026-12-08): se sugieren emojis (el exacto y los parecidos), no productos de la lista; nada se pone solo: el usuario toca la sugerencia, y si el campo queda vacío al guardar se usa 🛒.
 Criterio de aceptación:
 - Producto nuevo: el campo Emoji arranca vacío con placeholder 🛒 (tenue). Al guardar vacío se guarda 🛒. Producto existente: el campo muestra su emoji como hoy.
 - Bajo el campo Emoji, mientras el nombre coincide con el diccionario, aparecen hasta 4 botones de sugerencia (el exacto primero, luego parecidos), cada uno con `aria-label` "Usar emoji <emoji>" y al menos 40 px. Tocar uno lo pone en el campo; nada se pone solo.
@@ -267,17 +267,8 @@ Criterio de aceptación:
 6. En el detalle del producto, el selector de Categoría muestra la lista en su orden y termina en "+ Nueva categoría", que crea una y la deja elegida. Un producto nuevo empieza en "Otros", o en la primera categoría si "Otros" no existe.
 7. Filtros, tabla, tarjetas y Modo compra muestran las categorías nuevas. Accesible y responsive, con tokens del tema.
 
-### T30 · Modo compra como vista principal — `done` (sin commit) (pedido del usuario, 2026-12-27)
-Origen: prueba con un usuario externo, que marcó toda la compra en "Lista" y nunca usó Modo compra. El usuario confirmó: abrir en Modo compra en celular y computador, pasar una vez a Modo compra a quien ya tenga "Lista" guardada, renombrar "Lista" a "Organizar" y avisar si alguien marca productos en Organizar. Ajusta T17 y D11.
-Criterio de aceptación:
-1. Sin vista guardada, la app abre en Modo compra, en cualquier ancho.
-2. El selector muestra "Modo compra | Organizar", en ese orden, en celular y computador. "Organizar" se ve y funciona como la "Lista" de hoy (tabla desde 640 px, tarjetas por debajo).
-3. Migración única de la preferencia de vista, con prueba: `View` pasa a `"shop" | "organize"`. Al leer, `"list"`, `"table"` y `"cards"` (valores viejos) se leen como `"shop"`; `"organize"` y `"shop"` siguen igual; inválido o vacío → `"shop"`. Quien elige Organizar después lo conserva al recargar. Solo cambia la preferencia de vista; ningún producto, filtro ni historial se toca (D4).
-4. En Organizar, al marcar un producto como comprado (✓) aparece un aviso corto: "¿Estás comprando? Usa Modo compra para ver tu avance y guardar la compra.", con un botón "Ir a Modo compra" que cambia la vista y otro "Cerrar aviso" (×), porque el aviso no se cierra solo. Vale para el ✓ de la fila o tarjeta y para "Comprado" en el detalle. Aparece una vez por visita (hasta recargar), no en cada marca; cerrarlo no lo vuelve a mostrar; desmarcar no lo muestra. No tapa el botón "+ Agregar" ni el aviso de Deshacer.
-5. Todo lo demás de Modo compra queda igual (progreso, ayuda, "Terminar y guardar compra"); ese botón sigue solo en Modo compra.
-6. Pruebas por rol y texto: vista por defecto, orden y nombres del selector, migración de cada valor viejo, aviso en Organizar (aparece al marcar, no al desmarcar, una sola vez, el botón cambia la vista). Las pruebas existentes que dependen de "Lista" por defecto eligen "Organizar" de forma explícita. Accesible y responsive (320 px), con tokens del tema. `npm run build` pasa.
-
-### T29 · Celular más cómodo — `pending` · PRIORITARIA (pedido del usuario, 2026-12-10)
+### T29 · Celular más cómodo — `done` (rama `mejoras-celular`, PR abierto, 2026-12-14)
+Hecho según el diseño aprobado por el usuario el 2026-12-14 (D24): barra con oso y ☰ en todas las secciones, filtros por vista, pausar rápido y en lote, botón redondo "Agregar" abajo a la derecha que se encoge al bajar, filas unificadas y categorías revisadas (D23). Lo que sigue es el plan original.
 Pedido del usuario: (1) el menú "⋯" y el encabezado se pierden en el celular; deberían ir arriba junto a los filtros. (2) Encabezado fijo en el celular. (3) "No lo compro por ahora" con un color distinto (amarillo/naranja) para que se note que pausa. (4) El botón de agregar: ¿a la izquierda?, ¿un "+" que al tocarlo agregue?
 Arreglo urgente ya hecho (2026-12-10): el "⋯" se queda en la fila del título y su menú dentro de la pantalla (ver log). Lo demás se planea **con diseño**: opciones en el canvas de diseño (celular, con letra normal y grande) para que el usuario elija antes de escribir el criterio. Visto en la prueba: con letra grande las pestañas Mercado/Menú/Historial se salen por la derecha; incluirlo en el diseño.
 Evaluación de UX (orquestador; punto de partida para el diseño):

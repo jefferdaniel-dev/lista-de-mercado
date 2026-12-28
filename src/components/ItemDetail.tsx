@@ -89,7 +89,8 @@ function toCandidate(form: Form, id: string): Item {
   return {
     id,
     name: form.name.trim(),
-    emoji: form.emoji.trim() || "🛒",
+    // Sin emoji elegido se usa el que sugiere el nombre ("Leche" → 🥛); si no hay sugerencia, 🛒.
+    emoji: form.emoji.trim() || suggestEmojis(form.name)[0] || "🛒",
     bought: form.bought && !form.paused,
     amount: parseDecimal(form.amount),
     unit: form.unit,
@@ -442,7 +443,7 @@ export default function ItemDetail({ item, newId, categories, onAddCategory, fal
           type="text"
           value={form.emoji}
           maxLength={16}
-          placeholder="🛒"
+          placeholder={suggestions[0] ?? "🛒"}
           onChange={(e) => set("emoji", e.target.value)}
           className={`${FIELD} h-11 min-w-0 text-center text-xl placeholder:opacity-35`}
         />

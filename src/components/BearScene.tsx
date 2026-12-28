@@ -304,3 +304,12 @@ export default function BearScene({
     </svg>
   );
 }
+
+// Cara del osito para el encabezado: quieta y decorativa (el nombre de la app va al lado).
+export function BearFace({ className }: { className?: string }) {
+  return (
+    <svg className={`bear-still ${className ?? ""}`} aria-hidden="true" viewBox="-66 -172 132 116">
+      {head(SMILE)}
+    </svg>
+  );
+}

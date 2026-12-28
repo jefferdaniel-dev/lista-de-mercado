@@ -42,7 +42,7 @@ const buy = (date: string, over: Partial<PurchaseItem> = {}): Purchase => ({
 });
 
 async function openDetail(item: Item, purchases: Purchase[]) {
-  localStorage.setItem("lista-mercado:items", JSON.stringify({ version: 4, items: [item] }));
+  localStorage.setItem("lista-mercado:items", JSON.stringify({ version: 5, items: [item] }));
   localStorage.setItem("lista-mercado:history", JSON.stringify({ version: 2, purchases }));
   render(<ShoppingList />);
   await screen.findByRole("region", { name: "Resumen de gasto" });

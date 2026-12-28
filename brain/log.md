@@ -236,14 +236,16 @@
 - Cambio: en móvil el encabezado ya no envuelve (título `min-w-0 flex-1`, menú `shrink-0`); el panel tiene `max-w-[calc(100vw-2rem)]`. Escritorio igual. Archivos: `ShoppingList.tsx`, `MoreMenu.tsx`.
 - Navegador (127.0.0.1:3107, 78 productos sintéticos, 73 sin precio, Modo compra): a 360 px con letra 100% y 130% el botón queda en la fila del título y el panel dentro de la pantalla; a 1280 px sin cambios. Pruebas de ShoppingList (191) y lint en verde; build en verde.
 
-## 2026-12-27 · T30 · Modo compra como vista principal — intento 1 FAIL
-- YAMATO implementó: `View = "shop" | "organize"`, valores viejos → "shop", selector "Modo compra | Organizar", aviso `ShopHint` + `useShopHint` (una vez por visita, estado de módulo), prueba nueva `ShoppingList.shopMode.test.tsx`.
-- ROCK LEE PASS (346 pruebas en 7 suites, lint, build). KAKASHI FAIL: "Comprado" desde el detalle no mostraba el aviso; cerrar el aviso subía la página; `setView("Organizar")` duplicado en 3 pruebas. TSUNADE: CÓDIGO (1 y 2), PRUEBA (3); el botón "Cerrar aviso" faltaba en el criterio (PRODUCTO): se conserva y se agregó al punto 4.
+## 2026-12-14 · T29 Celular más cómodo — done (rama `mejoras-celular`, PR abierto, sin fusionar)
+- Aprobado por el usuario con el diseño del celular (modo lista y modo compra). Pidió no dañar el escritorio, llevar la misma barra al escritorio y decidir si los filtros van en ella (no van: D24).
+- Archivos: `SectionNav.tsx` (barra con ☰ y panel lateral), `BearScene.tsx` (`BearFace`), `ShoppingList.tsx`, `ItemCards.tsx`, `ItemTable.tsx`, `ItemsView.tsx`, `itemParts.tsx`, `ListFilters.tsx`, `ItemDetail.tsx`, `MenuPlanner.tsx`, `PurchaseHistory.tsx`, `useShoppingData.ts`, `categories.ts`, `storage.ts`, `seed-items.json`; se borra `MoreMenu.tsx`. Pruebas nuevas: `ShoppingList.quick.test.tsx`, `storage.seed.test.ts`; ayudante `test-utils/menu.ts`.
+- Datos: lista v5 y categorías v2 con copia antes de migrar (D4, D23); filtros de Lista en clave nueva, los de Modo compra en la de siempre (D24). Ejemplos de primera visita (D6).
+- `npx vitest run` 659 pruebas, lint y build en verde.
 
-## 2026-12-27 · T30 · Modo compra como vista principal — done (en `main`, sin commit)
-- Archivos: `types.ts` (`View = "shop" | "organize"`), `storage.ts` (`"organize"` se conserva; "list", "table", "cards", inválido y vacío → "shop"; la clave no se reescribe al leer), `useShoppingData.ts` (inicio en "shop"), `ListFilters.tsx` ("Modo compra | Organizar"), `ShoppingList.tsx` (aviso al marcar en Organizar, por ✓ o por "Comprado" del detalle), nuevos `ShopHint.tsx`, `useShopHint.ts` (una vez por visita, estado de módulo) y `ShoppingList.shopMode.test.tsx`; pruebas existentes eligen "Organizar" explícito.
-- Aviso fijo arriba (z-30, bajo menús y diálogos), con "Ir a Modo compra" y "Cerrar aviso"; espera si hay un aviso de éxito. Cerrar enfoca el título sin desplazar.
-- Reintento 1: corregidos los hallazgos de KAKASHI. La línea duplicada que quedó en `ShoppingList.test.tsx` la quitó el orquestador (solo prueba). KAKASHI PASS en 1 y 2; ROCK LEE PASS (`npm test` 653 pruebas, lint, build); `ShoppingList.test.tsx` 140 en verde tras la limpieza.
-- Navegador (build en 127.0.0.1:3107, 12 productos sintéticos, borrados al final; 320 y 1280 px): la vista vieja "list" abre en Modo compra; Organizar se conserva al recargar; el aviso sale al marcar por "Comprado" del detalle y por la casilla de la tabla, una sola vez; cerrarlo deja la página en su lugar (scrollY 541 → 541) y el foco en el título; "Ir a Modo compra" cambia y guarda la vista. Mientras está abierto, con la página arriba tapa las pestañas en el celular y parte de los botones del encabezado en computador (se quita con ×).
-- Visto de paso, no es de T30: a 320 px la barra Mercado/Menú/Historial desborda 27 px a lo ancho (`SectionNav`, ya anotado en T29).
-- `brain/tasks.md` aparece entero en `git diff` por finales de línea (CRLF con `core.autocrlf=true`); el contenido cambió solo en T30.
+
+## 2026-12-15 · PR #4 (T29) fusionado y publicado; arreglo del pie en el celular (rama `arreglo-boton-agregar`)
+- PR #4 unido a main con merge commit b622afc a pedido del usuario; Vercel publicó producción. Revisado en vivo a 500 px y 1280 px.
+- Visto en vivo: en el celular, con una lista corta, el botón Agregar tapaba "Licencia MIT" del pie. Cambio: el espacio para lo fijo de abajo pasa de `main` (`pb-40`) al pie (`Footer.tsx`), según `data-bottom-ui` de `main` (Lista `pb-24`, Modo compra `pb-40`, solo bajo 640 px). Con la lista vacía no hay nada fijo y el pie no suma espacio. Escritorio igual.
+- `npx vitest run` 661 pruebas, lint y build en verde.
+- Pedido del usuario en la misma rama: "Reanudar todos (N)" en las acciones con lo filtrado cuando el filtro incluye pausados; en las filas del celular en Lista, Pausar, Editar y Eliminar a la vista (se quita el menú ⋯) y sin cantidad ni precio, que siguen en Modo compra y en el detalle (D24 actualizada). Íconos `EditIcon` y `TrashIcon` compartidos con la tabla. Escritorio igual.
+- `npx vitest run` 665 pruebas, lint y build en verde.

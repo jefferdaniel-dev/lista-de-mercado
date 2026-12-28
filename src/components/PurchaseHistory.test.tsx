@@ -79,7 +79,7 @@ describe("navegación", () => {
 describe("historial vacío", () => {
   it("explica cómo guardar una compra y no ofrece descargar", async () => {
     await mount();
-    expect(screen.getByText(/Guardar compra de hoy/)).toBeInTheDocument();
+    expect(screen.getByText(/Terminar y guardar compra/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Descargar historial" })).not.toBeInTheDocument();
   });
 });

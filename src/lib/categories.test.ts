@@ -4,7 +4,10 @@ import {
   MAX_STORED_CATEGORIES,
   categoryNameError,
   defaultCategory,
+  guessCategory,
   migrateCategory,
+  migrateCategoryListV5,
+  migrateItemCategoryV5,
   moveCategory,
   reconcileCategories,
   removeCategory,
@@ -29,7 +32,7 @@ const item = (id: string, category: string): Item => ({
 });
 
 describe("categorías de fábrica", () => {
-  it("son las doce, en el orden pedido", () => {
+  it("son las once, en el orden pedido, sin Nevera ni Congelados", () => {
     expect(DEFAULT_CATEGORIES).toEqual([
       "Frutas y verduras",
       "Carnes y pescado",
@@ -37,10 +40,9 @@ describe("categorías de fábrica", () => {
       "Panadería",
       "Despensa",
       "Bebidas",
-      "Congelados",
       "Aseo del hogar",
       "Cuidado personal",
-      "Bebé",
+      "Cuidado del bebé",
       "Mascotas",
       "Otros",
     ]);
@@ -56,8 +58,43 @@ describe("migrateCategory", () => {
       "Despensa",
       "Aseo del hogar",
     ]);
+    expect(migrateCategory("Bebé")).toBe("Cuidado del bebé");
     expect(migrateCategory("Nevera")).toBe("Nevera");
     expect(migrateCategory("Panadería")).toBe("Panadería");
+  });
+});
+
+describe("migración de la versión 5", () => {
+  it("adivina la categoría por el nombre, sin tildes ni mayúsculas, y si no sabe usa Otros", () => {
+    expect(guessCategory("Leche deslactosada")).toBe("Lácteos y huevos");
+    expect(guessCategory("HUEVOS AA")).toBe("Lácteos y huevos");
+    expect(guessCategory("Atún en lata")).toBe("Carnes y pescado");
+    expect(guessCategory("Pulpa de maracuyá")).toBe("Frutas y verduras");
+    expect(guessCategory("Aguacate")).toBe("Frutas y verduras");
+    expect(guessCategory("Jugo de naranja")).toBe("Bebidas");
+    expect(guessCategory("Helado")).toBe("Otros");
+  });
+
+  it("compara palabras enteras por su comienzo: «res» no se confunde dentro de otra palabra", () => {
+    expect(guessCategory("Carne de res")).toBe("Carnes y pescado");
+    expect(guessCategory("Fresas")).toBe("Frutas y verduras");
+    expect(guessCategory("Cerezas en almíbar")).toBe("Otros");
+  });
+
+  it("mueve los productos de Nevera y Congelados, renombra Bebé y deja las demás", () => {
+    expect(migrateItemCategoryV5("Nevera", "Queso campesino")).toBe("Lácteos y huevos");
+    expect(migrateItemCategoryV5("Congelados", "Pechuga")).toBe("Carnes y pescado");
+    expect(migrateItemCategoryV5("Congelados", "Hielo")).toBe("Otros");
+    expect(migrateItemCategoryV5("Bebé", "Pañales")).toBe("Cuidado del bebé");
+    expect(migrateItemCategoryV5("Snacks", "Leche")).toBe("Snacks");
+  });
+
+  it("la lista guardada pierde Nevera y Congelados, renombra Bebé y no repite", () => {
+    expect(migrateCategoryListV5(["Otros", "Nevera", "Bebé", "Congelados", "Cuidado del bebé", "Snacks"])).toEqual([
+      "Otros",
+      "Cuidado del bebé",
+      "Snacks",
+    ]);
   });
 });
 
